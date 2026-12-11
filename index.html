@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+?<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AnkiMC Studio â€” .apkg, PDF & Image to Multiple Choice</title>
+  <title>AnkiMC Studio — .apkg, PDF & Image to Multiple Choice</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- JSZip & sql.js untuk ekstrak .apkg -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -92,11 +92,11 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 class="font-bold text-base sm:text-lg text-white">Daftar Deck Tersimpan</h3>
-          <p class="text-xs text-slate-400">Klik deck untuk mulai latihan atau klik tombol â‹® untuk hapus/export</p>
+          <p class="text-xs text-slate-400">Klik deck untuk mulai latihan atau klik tombol ⋮ untuk hapus/export</p>
         </div>
         <button id="btnAutoShuffleToggle" onclick="toggleGlobalAutoShuffle()"
                 class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition">
-          <span>ðŸ”€ Auto-Shuffle:</span>
+          <span>🔀 Auto-Shuffle:</span>
           <span id="autoShuffleLabel" class="font-bold">AKTIF</span>
         </button>
       </div>
@@ -112,14 +112,14 @@
       <!-- Top Bar Kuis -->
       <div class="flex items-center justify-between gap-2 bg-slate-900 p-3.5 rounded-2xl border border-slate-800">
         <button onclick="exitQuizToLibrary()" class="text-xs sm:text-sm font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 transition">
-          â† Keluar
+          ← Keluar
         </button>
         <div class="text-center flex-1 truncate px-2">
           <p id="quizDeckTitle" class="text-xs sm:text-sm font-bold text-white truncate">Nama Deck</p>
           <p id="quizProgressText" class="text-[11px] text-slate-400">Soal 1 dari 10</p>
         </div>
         <button onclick="reshuffleCurrentQuiz()" class="text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-300 px-3 py-1.5 rounded-lg border border-slate-700 transition">
-          ðŸ”€ Re-Shuffle
+          🔀 Re-Shuffle
         </button>
       </div>
 
@@ -150,7 +150,7 @@
         <div id="quizFeedbackBox" class="hidden pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
           <p id="quizFeedbackText" class="text-xs sm:text-sm font-semibold"></p>
           <button id="btnNextQuestion" onclick="advanceQuizCard()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition">
-            Soal Berikutnya â†’
+            Soal Berikutnya →
           </button>
         </div>
       </div>
@@ -158,7 +158,7 @@
       <!-- Hasil Akhir Sesi -->
       <div id="quizResultContainer" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 text-center space-y-5">
         <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-3xl">
-          ðŸŽ¯
+          🎯
         </div>
         <div>
           <h3 class="text-xl font-extrabold text-white">Sesi Latihan Selesai!</h3>
@@ -182,10 +182,10 @@
 
         <div class="flex flex-wrap justify-center gap-3 pt-2">
           <button onclick="startDeckQuiz(currentQuizDeckId)" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition">
-            ðŸ”€ Ulangi (Acak Baru)
+            🔀 Ulangi (Acak Baru)
           </button>
           <button onclick="viewDeckStatistics(currentQuizDeckId)" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition">
-            ðŸ“ˆ Lihat Grafik Nilai
+            📈 Lihat Grafik Nilai
           </button>
         </div>
       </div>
@@ -210,7 +210,7 @@
       <div id="statsDetailPanel" class="hidden space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 p-4 rounded-2xl border border-slate-800">
           <button onclick="backToStatsDeckList()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-semibold text-white transition">
-            â† Kembali ke Daftar Deck
+            ← Kembali ke Daftar Deck
           </button>
           <div class="text-right">
             <span class="text-[11px] uppercase tracking-wider text-indigo-400 font-bold">Statistik Materi</span>
@@ -273,7 +273,7 @@
     // KONFIGURASI SUPABASE
     // =========================================================================
     // Tempelkan Project URL Supabase kamu di baris bawah ini (dari Settings > API):
-    const SUPABASE_URL = "PASTE_URL_SUPABASE_KAMU";
+    const SUPABASE_URL = "TEMPEL_URL_ASLI_DISINI";
     const SUPABASE_ANON_KEY = "sb_publishable_CoRiJEQUWNXRmEPx1j5Asw_IDVXeKnO";
 
     let supabaseClient = null;
@@ -543,7 +543,7 @@
       const pairs = [];
       for (const line of lines) {
         // Pola 1: "Istilah : Penjelasan" atau "Istilah - Penjelasan"
-        const sepMatch = line.match(/^([^:â€“-]{3,60})\s*[:â€“-]\s*(.{6,})$/);
+        const sepMatch = line.match(/^([^:–-]{3,60})\s*[:–-]\s*(.{6,})$/);
         if (sepMatch) {
           pairs.push({
             question: `Apa yang dimaksud dengan "${sepMatch[1].trim()}"?`,
@@ -640,7 +640,7 @@
     }
 
     // =========================================================================
-    // RENDER DECK LIBRARY & MENU TITIK TIGA (â‹®)
+    // RENDER DECK LIBRARY & MENU TITIK TIGA (⋮)
     // =========================================================================
     function renderDeckLibrary() {
       const grid = document.getElementById('deckGrid');
@@ -669,21 +669,21 @@
                 <h4 class="font-bold text-sm sm:text-base text-white line-clamp-2">${escapeHtml(deck.title)}</h4>
               </div>
 
-              <!-- Tombol Menu Titik Tiga (â‹®) -->
+              <!-- Tombol Menu Titik Tiga (⋮) -->
               <div class="relative">
                 <button onclick="toggleDeckMenu(event, '${deck.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Opsi Deck">
-                  â‹®
+                  ⋮
                 </button>
                 <div id="menu-${deck.id}" class="hidden absolute right-0 mt-1 w-44 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl py-1.5 z-20 text-xs">
                   <button onclick="viewDeckStatistics('${deck.id}')" class="w-full text-left px-3.5 py-2 hover:bg-slate-700 text-slate-200 flex items-center gap-2">
-                    ðŸ“ˆ Lihat Statistik Nilai
+                    📈 Lihat Statistik Nilai
                   </button>
                   <button onclick="exportDeckToAnkiTxt('${deck.id}')" class="w-full text-left px-3.5 py-2 hover:bg-slate-700 text-slate-200 flex items-center gap-2">
-                    ðŸ“¥ Export ke Anki (.txt)
+                    📥 Export ke Anki (.txt)
                   </button>
                   <div class="my-1 border-t border-slate-700"></div>
                   <button onclick="deleteDeckById('${deck.id}')" class="w-full text-left px-3.5 py-2 hover:bg-rose-500/20 text-rose-400 font-semibold flex items-center gap-2">
-                    ðŸ—‘ï¸ Hapus Deck
+                    🗑️ Hapus Deck
                   </button>
                 </div>
               </div>
@@ -692,7 +692,7 @@
             <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
               <span class="text-[11px] text-slate-400">${badgeText}</span>
               <button onclick="startDeckQuiz('${deck.id}')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-md shadow-indigo-600/20">
-                Mulai Kuis â†’
+                Mulai Kuis →
               </button>
             </div>
           </div>
@@ -857,14 +857,14 @@
 
       feedbackBox.classList.remove('hidden');
       if (isCorrect) {
-        feedbackText.textContent = "âœ… Jawaban Benar!";
+        feedbackText.textContent = "✅ Jawaban Benar!";
         feedbackText.className = "text-xs sm:text-sm font-bold text-emerald-400";
       } else {
-        feedbackText.textContent = "âŒ Kurang tepat.";
+        feedbackText.textContent = "❌ Kurang tepat.";
         feedbackText.className = "text-xs sm:text-sm font-bold text-rose-400";
       }
 
-      nextBtn.textContent = currentCardIndex + 1 >= currentQuizCards.length ? "Lihat Hasil Akhir â†’" : "Soal Berikutnya â†’";
+      nextBtn.textContent = currentCardIndex + 1 >= currentQuizCards.length ? "Lihat Hasil Akhir →" : "Soal Berikutnya →";
     }
 
     async function advanceQuizCard() {
@@ -940,11 +940,11 @@
                 ${escapeHtml(deck.title)}
               </h4>
               <p class="text-xs text-slate-400 mt-0.5">
-                ${deck.cards.length} soal â€¢ ${logs.length} kali latihan ${avg !== null ? `â€¢ Rata-rata: ${avg}%` : ''}
+                ${deck.cards.length} soal • ${logs.length} kali latihan ${avg !== null ? `• Rata-rata: ${avg}%` : ''}
               </p>
             </div>
             <span class="shrink-0 text-xs font-bold text-indigo-400 bg-indigo-500/10 px-3 py-1.5 rounded-lg border border-indigo-500/20">
-              Lihat Grafik â†’
+              Lihat Grafik →
             </span>
           </div>
         `;
