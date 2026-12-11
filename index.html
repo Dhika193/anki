@@ -1,9 +1,10 @@
-?<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AnkiMC Studio — .apkg, PDF & Image to Multiple Choice</title>
+  <title>Mending Belajar — .apkg, PDF & Image to Multiple Choice</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💡</text></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- JSZip & sql.js untuk ekstrak .apkg -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -29,11 +30,18 @@
   <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-30">
     <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchTab('library')">
-        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center font-extrabold text-white shadow-lg shadow-indigo-500/30">
-          A
+        <div class="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-500/10">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+          </svg>
         </div>
         <div>
-          <h1 class="font-bold text-base sm:text-lg tracking-tight leading-tight">AnkiMC Studio</h1>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight leading-tight">Mending Belajar</h1>
+            <span id="cloudStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+              Menghubungkan...
+            </span>
+          </div>
           <p class="text-[11px] text-slate-400 hidden sm:block">Converter .apkg, PDF & Gambar ke Pilihan Ganda</p>
         </div>
       </div>
@@ -109,7 +117,6 @@
 
     <!-- ==================== VIEW 2: QUIZ RUNNER ==================== -->
     <section id="view-quiz" class="hidden fade-in max-w-2xl mx-auto space-y-5">
-      <!-- Top Bar Kuis -->
       <div class="flex items-center justify-between gap-2 bg-slate-900 p-3.5 rounded-2xl border border-slate-800">
         <button onclick="exitQuizToLibrary()" class="text-xs sm:text-sm font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 transition">
           ← Keluar
@@ -123,12 +130,10 @@
         </button>
       </div>
 
-      <!-- Progress Bar -->
       <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
         <div id="quizProgressBar" class="bg-indigo-500 h-full transition-all duration-300" style="width: 10%"></div>
       </div>
 
-      <!-- Card Soal -->
       <div id="quizCardContainer" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-7 space-y-5 shadow-xl">
         <div id="quizImageWrapper" class="hidden rounded-xl overflow-hidden bg-slate-950 border border-slate-800 flex justify-center p-2">
           <img id="quizImage" src="" alt="Gambar Soal" class="max-h-60 object-contain rounded-lg" />
@@ -141,12 +146,8 @@
           </h3>
         </div>
 
-        <!-- Opsi A, B, C, D -->
-        <div id="quizOptionsContainer" class="space-y-2.5">
-          <!-- Diisi via JS -->
-        </div>
+        <div id="quizOptionsContainer" class="space-y-2.5"></div>
 
-        <!-- Feedback & Tombol Lanjut -->
         <div id="quizFeedbackBox" class="hidden pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
           <p id="quizFeedbackText" class="text-xs sm:text-sm font-semibold"></p>
           <button id="btnNextQuestion" onclick="advanceQuizCard()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition">
@@ -155,7 +156,6 @@
         </div>
       </div>
 
-      <!-- Hasil Akhir Sesi -->
       <div id="quizResultContainer" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 text-center space-y-5">
         <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-3xl">
           🎯
@@ -193,20 +193,14 @@
 
     <!-- ==================== VIEW 3: STATISTIK PER DECK (2 TAHAP) ==================== -->
     <section id="view-stats" class="hidden fade-in space-y-6">
-      
-      <!-- TAHAP 1: Kotak Besar Pilihan Deck -->
       <div id="statsDeckSelectorPanel" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-8 shadow-xl space-y-5">
         <div class="border-b border-slate-800 pb-4">
           <h2 class="text-lg sm:text-xl font-extrabold text-white">Statistik Perkembangan Nilai Per Deck</h2>
           <p class="text-xs sm:text-sm text-slate-400 mt-1">Pilih salah satu file materi di bawah ini untuk melihat grafik perkembangan nilai dari jam ke jam dan tanggal ke tanggal.</p>
         </div>
-
-        <div id="statsDeckListContainer" class="space-y-3">
-          <!-- Daftar deck diisi otomatis via JS -->
-        </div>
+        <div id="statsDeckListContainer" class="space-y-3"></div>
       </div>
 
-      <!-- TAHAP 2: Detail Grafik & Riwayat Deck Terpilih -->
       <div id="statsDetailPanel" class="hidden space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 p-4 rounded-2xl border border-slate-800">
           <button onclick="backToStatsDeckList()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-semibold text-white transition">
@@ -218,7 +212,6 @@
           </div>
         </div>
 
-        <!-- 3 Kartu Ringkasan -->
         <div class="grid grid-cols-3 gap-3">
           <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
             <p class="text-xs text-slate-400">Total Sesi</p>
@@ -234,7 +227,6 @@
           </div>
         </div>
 
-        <!-- Grafik Perkembangan Nilai -->
         <div class="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-2xl">
           <h4 class="text-sm font-bold text-white mb-4">Grafik Perkembangan Nilai (Tanggal & Jam)</h4>
           <div class="h-64 sm:h-72 w-full">
@@ -242,7 +234,6 @@
           </div>
         </div>
 
-        <!-- Tabel Riwayat Pengerjaan -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
           <div class="p-4 border-b border-slate-800">
             <h4 class="text-sm font-bold text-white">Riwayat Sesi Latihan</h4>
@@ -256,36 +247,16 @@
                   <th class="py-3 px-4">Persentase</th>
                 </tr>
               </thead>
-              <tbody id="statsHistoryTableBody" class="divide-y divide-slate-800/70">
-                <!-- Diisi via JS -->
-              </tbody>
+              <tbody id="statsHistoryTableBody" class="divide-y divide-slate-800/70"></tbody>
             </table>
           </div>
         </div>
       </div>
-
     </section>
 
   </main>
 
   <script>
-    // =========================================================================
-    // KONFIGURASI SUPABASE
-    // =========================================================================
-    // Tempelkan Project URL Supabase kamu di baris bawah ini (dari Settings > API):
-    const SUPABASE_URL = "https://lhnbwtujllrmeznhqnhu.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_CoRiJEQUWNXRmEPx1j5Asw_IDVXeKnO";
-
-    let supabaseClient = null;
-    if (SUPABASE_URL && !SUPABASE_URL.includes("GANTI_DENGAN")) {
-      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    }
-
-    // Konfigurasi PDF.js worker
-    if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    }
-
     // =========================================================================
     // STATE APLIKASI
     // =========================================================================
@@ -298,6 +269,37 @@
     let currentCardIndex = 0;
     let currentQuizScore = 0;
     let scoreChartInstance = null;
+
+    // =========================================================================
+    // KONFIGURASI SUPABASE
+    // =========================================================================
+    const SUPABASE_URL = "https://lhnbwtujllrmeznhqnhu.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_CoRiJEQUWNXRmEPx1j5Asw_IDVXeKnO";
+
+    let supabaseClient = null;
+    try {
+      if (window.supabase && typeof window.supabase.createClient === "function") {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (err) {
+      console.error("Gagal inisialisasi Supabase client:", err);
+    }
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    function setCloudStatus(isOnline, detailText = "") {
+      const badge = document.getElementById('cloudStatusBadge');
+      if (!badge) return;
+      if (isOnline) {
+        badge.textContent = "🟢 Cloud Sync";
+        badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      } else {
+        badge.textContent = detailText || "🟠 Mode Lokal";
+        badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30";
+      }
+    }
 
     // =========================================================================
     // INISIALISASI & PENYIMPANAN (SUPABASE + FALLBACK LOCALSTORAGE)
@@ -315,55 +317,56 @@
             .select('*, cards(*)')
             .order('created_at', { ascending: false });
 
+          if (deckErr) throw deckErr;
+
           const { data: dbLogs, error: logErr } = await supabaseClient
             .from('study_logs')
             .select('*')
             .order('studied_at', { ascending: true });
 
-          if (!deckErr && dbDecks) {
-            decks = dbDecks.map(d => ({
-              id: d.id,
-              title: d.title,
-              createdAt: d.created_at,
-              cards: (d.cards || []).map(c => ({
-                id: c.id,
-                question: c.question,
-                imageUrl: c.image_url,
-                correctAnswer: c.correct_answer,
-                distractors: c.distractors || []
-              }))
-            }));
-          }
+          if (logErr) throw logErr;
 
-          if (!logErr && dbLogs) {
-            studyLogs = dbLogs.map(l => ({
-              id: l.id,
-              deckId: l.deck_id,
-              score: l.score,
-              totalCards: l.total_cards,
-              percentage: parseFloat(l.percentage),
-              studiedAt: l.studied_at
-            }));
-          }
+          decks = (dbDecks || []).map(d => ({
+            id: d.id,
+            title: d.title,
+            createdAt: d.created_at,
+            cards: (d.cards || []).map(c => ({
+              id: c.id,
+              question: c.question,
+              imageUrl: c.image_url,
+              correctAnswer: c.correct_answer,
+              distractors: c.distractors || []
+            }))
+          }));
+
+          studyLogs = (dbLogs || []).map(l => ({
+            id: l.id,
+            deckId: l.deck_id,
+            score: l.score,
+            totalCards: l.total_cards,
+            percentage: parseFloat(l.percentage),
+            studiedAt: l.studied_at
+          }));
+
+          setCloudStatus(true);
           return;
         } catch (err) {
-          console.warn("Gagal memuat dari Supabase, menggunakan penyimpanan lokal:", err);
+          console.error("Gagal memuat dari Supabase:", err);
+          setCloudStatus(false, "🟠 DB Belum Siap");
         }
+      } else {
+        setCloudStatus(false, "🟠 SDK Terblokir");
       }
 
-      // Fallback LocalStorage jika SUPABASE_URL belum diisi
-      decks = JSON.parse(localStorage.getItem('ankimc_decks') || '[]');
-      studyLogs = JSON.parse(localStorage.getItem('ankimc_logs') || '[]');
+      decks = JSON.parse(localStorage.getItem('mendingbelajar_decks') || '[]');
+      studyLogs = JSON.parse(localStorage.getItem('mendingbelajar_logs') || '[]');
     }
 
     function saveLocalFallback() {
-      localStorage.setItem('ankimc_decks', JSON.stringify(decks));
-      localStorage.setItem('ankimc_logs', JSON.stringify(studyLogs));
+      localStorage.setItem('mendingbelajar_decks', JSON.stringify(decks));
+      localStorage.setItem('mendingbelajar_logs', JSON.stringify(studyLogs));
     }
 
-    // =========================================================================
-    // SANITASI TEKS (ANTI-XSS)
-    // =========================================================================
     function sanitizeText(rawHtml) {
       if (!rawHtml) return "";
       const tempDiv = document.createElement('div');
@@ -413,7 +416,7 @@
         statusText.textContent = `Menyusun ${extractedPairs.length} soal pilihan ganda ABCD...`;
         const generatedCards = generateMultipleChoiceCards(extractedPairs);
 
-        statusText.textContent = "Menyimpan deck ke database...";
+        statusText.textContent = "Menyimpan deck ke cloud...";
         await saveNewDeck(deckTitle, generatedCards);
 
         renderDeckLibrary();
@@ -426,12 +429,10 @@
       }
     }
 
-    // 1. Parser .APKG
     async function parseApkgFile(file) {
       const arrayBuffer = await file.arrayBuffer();
       const zip = await JSZip.loadAsync(arrayBuffer);
 
-      // Baca peta media (angka -> nama file gambar)
       const mediaMap = {};
       if (zip.file("media")) {
         const mediaJsonStr = await zip.file("media").async("string");
@@ -441,7 +442,6 @@
         }
       }
 
-      // Cari file database Anki
       const dbFile = zip.file("collection.anki21") || zip.file("collection.anki2");
       if (!dbFile) throw new Error("Database Anki tidak ditemukan di dalam .apkg");
 
@@ -460,7 +460,6 @@
         const frontRaw = fields[0] || "";
         const backRaw = fields[1] || "";
 
-        // Cek apakah ada tag <img src="..."> di bagian depan atau belakang
         let imageDataUrl = null;
         const imgMatch = (frontRaw + " " + backRaw).match(/<img[^>]+src=["']([^"']+)["']/i);
         if (imgMatch && imgMatch[1]) {
@@ -488,7 +487,6 @@
       return pairs;
     }
 
-    // 2. Parser .PDF
     async function parsePdfFile(file) {
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -504,7 +502,6 @@
       return extractPairsFromPlainText(fullText);
     }
 
-    // 3. Parser Gambar (.PNG / .JPG) via OCR + simpan gambar ke kartu
     async function parseImageFile(file) {
       const imageDataUrl = await new Promise((resolve) => {
         const reader = new FileReader();
@@ -516,12 +513,10 @@
       const ocrText = result.data.text || "";
       const pairs = extractPairsFromPlainText(ocrText);
 
-      // Jika teks OCR berisi pasangan istilah, sematkan gambar ke soalnya
       if (pairs.length > 0) {
         return pairs.map(p => ({ ...p, imageUrl: imageDataUrl }));
       }
 
-      // Fallback jika gambar berupa diagram tanpa pola titik dua/tanda tanya
       const cleanLines = ocrText.split('\n').map(l => l.trim()).filter(l => l.length > 3);
       if (cleanLines.length >= 2) {
         return [{
@@ -533,7 +528,6 @@
       return [];
     }
 
-    // Helper: Ubah teks mentah PDF/OCR menjadi pasangan Pertanyaan & Jawaban
     function extractPairsFromPlainText(rawText) {
       const lines = rawText
         .split(/\r?\n|(?<=\.)\s+/)
@@ -542,7 +536,6 @@
 
       const pairs = [];
       for (const line of lines) {
-        // Pola 1: "Istilah : Penjelasan" atau "Istilah - Penjelasan"
         const sepMatch = line.match(/^([^:–-]{3,60})\s*[:–-]\s*(.{6,})$/);
         if (sepMatch) {
           pairs.push({
@@ -553,7 +546,6 @@
         }
       }
 
-      // Jika tidak ada pola titik dua, buat soal melengkapi kalimat dari baris teks
       if (pairs.length < 2) {
         for (let i = 0; i < lines.length - 1; i += 2) {
           pairs.push({
@@ -563,10 +555,9 @@
           });
         }
       }
-      return pairs.slice(0, 60); // Batasi maksimal 60 kartu per upload agar ringan
+      return pairs.slice(0, 60);
     }
 
-    // Generate 3 Pengecoh (Distractors) dari jawaban kartu lain di deck yang sama
     function generateMultipleChoiceCards(pairs) {
       const allAnswers = [...new Set(pairs.map(p => p.answer))];
       const fallbackPool = [
@@ -576,7 +567,7 @@
         "Metode transmisi sinyal analog"
       ];
 
-      return pairs.map((item, idx) => {
+      return pairs.map((item) => {
         const otherAnswers = allAnswers.filter(ans => ans !== item.answer);
         const shuffledOthers = shuffleArray([...otherAnswers]);
         const distractors = shuffledOthers.slice(0, 3);
@@ -600,7 +591,6 @@
       });
     }
 
-    // Simpan Deck ke Supabase atau LocalStorage
     async function saveNewDeck(title, cards) {
       if (supabaseClient) {
         try {
@@ -626,7 +616,8 @@
           await loadAllData();
           return;
         } catch (err) {
-          console.warn("Gagal simpan ke Supabase, fallback ke local:", err);
+          console.error("Gagal simpan ke Supabase:", err);
+          alert("Gagal sinkron ke Supabase (" + (err.message || "cek tabel SQL") + "), sementara disimpan di perangkat ini.");
         }
       }
 
@@ -669,7 +660,6 @@
                 <h4 class="font-bold text-sm sm:text-base text-white line-clamp-2">${escapeHtml(deck.title)}</h4>
               </div>
 
-              <!-- Tombol Menu Titik Tiga (⋮) -->
               <div class="relative">
                 <button onclick="toggleDeckMenu(event, '${deck.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Opsi Deck">
                   ⋮
@@ -743,13 +733,13 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${deck.title}_MC_Anki.txt`;
+      a.download = `${deck.title}_MC_MendingBelajar.txt`;
       a.click();
       URL.revokeObjectURL(url);
     }
 
     // =========================================================================
-    // LOGIKA KUIS & AUTO-SHUFFLE
+    // LOGIKA KUIS & AUTO-SHUFFLE (SOAL + OPSI A/B/C/D)
     // =========================================================================
     function toggleGlobalAutoShuffle() {
       autoShuffleEnabled = !autoShuffleEnabled;
@@ -772,11 +762,10 @@
       currentCardIndex = 0;
       currentQuizScore = 0;
 
-      // Acak urutan soal dan urutan opsi A, B, C, D jika Auto-Shuffle aktif
       const baseCards = autoShuffleEnabled ? shuffleArray([...deck.cards]) : [...deck.cards];
       currentQuizCards = baseCards.map(card => {
         const rawOptions = [card.correctAnswer, ...card.distractors];
-        const finalOptions = autoShuffleEnabled ? shuffleArray(rawOptions) : rawOptions;
+        const finalOptions = autoShuffleEnabled ? shuffleArray([...rawOptions]) : rawOptions;
         return {
           ...card,
           shuffledOptions: finalOptions
@@ -838,7 +827,6 @@
 
       if (isCorrect) currentQuizScore++;
 
-      // Kunci semua tombol & warnai jawaban benar/salah
       card.shuffledOptions.forEach((optText, idx) => {
         const btn = document.getElementById(`opt-btn-${idx}`);
         btn.disabled = true;
@@ -982,7 +970,6 @@
       document.getElementById('statAvgScore').textContent = `${avgScore}%`;
       document.getElementById('statBestScore').textContent = `${bestScore}%`;
 
-      // Render Tabel Riwayat
       const tbody = document.getElementById('statsHistoryTableBody');
       if (!logs.length) {
         tbody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-slate-500">Belum ada riwayat latihan untuk deck ini.</td></tr>`;
@@ -996,7 +983,6 @@
         `).join('');
       }
 
-      // Render Chart.js
       const ctx = document.getElementById('scoreProgressChart').getContext('2d');
       if (scoreChartInstance) scoreChartInstance.destroy();
 
@@ -1097,7 +1083,6 @@
         .replace(/"/g, "&quot;");
     }
 
-    // Jalankan saat halaman dibuka
     initApp();
   </script>
 </body>
