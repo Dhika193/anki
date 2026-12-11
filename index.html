@@ -1,449 +1,263 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AnkiMC Studio — .apkg Converter, Auto-Shuffle & Analytics</title>
-  
-  <!-- Tailwind CSS -->
+  <title>AnkiMC Studio — .apkg, PDF & Image to Multiple Choice</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  
-  <!-- JSZip for .apkg extraction -->
+  <!-- JSZip & sql.js untuk ekstrak .apkg -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <!-- sql.js for SQLite collection.anki21 / collection.anki2 parsing -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
-  <!-- Chart.js for Score Progression Analytics -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- PDF.js untuk ekstrak teks PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Tesseract.js untuk OCR gambar PNG/JPG -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- Chart.js untuk grafik perkembangan nilai -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <!-- Supabase JS Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            studio: {
-              bg: '#0f1014',
-              card: '#181920',
-              surface: '#22242e',
-              border: '#2e313f',
-              accent: '#3b82f6',
-              accentHover: '#2563eb'
-            }
-          }
-        }
-      }
-    }
-  </script>
   <style>
-    body {
-      background-color: #0f1014;
-      color: #f4f4f6;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .fade-in {
-      animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    /* Custom scrollbar */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #14151a; }
-    ::-webkit-scrollbar-thumb { background: #2e313f; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #3f4356; }
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
   </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between selection:bg-blue-500/30 selection:text-blue-200">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
 
-  <!-- Toast Notification Banner (No alert() used) -->
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
-
-  <!-- Top Navigation Bar -->
-  <header class="sticky top-0 z-30 border-b border-studio-border bg-studio-bg/85 backdrop-blur-lg">
-    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-      <!-- Brand Logo -->
-      <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('library')">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white font-bold">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-          </svg>
+  <!-- Header -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchTab('library')">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center font-extrabold text-white shadow-lg shadow-indigo-500/30">
+          A
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <span class="font-extrabold text-base sm:text-lg tracking-tight text-white">AnkiMC Studio</span>
-            <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">v2.0</span>
-          </div>
-          <p class="text-[11px] text-zinc-400 hidden sm:block">Auto .apkg Multiple-Choice & Cloud Analytics</p>
+          <h1 class="font-bold text-base sm:text-lg tracking-tight leading-tight">AnkiMC Studio</h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Converter .apkg, PDF & Gambar ke Pilihan Ganda</p>
         </div>
       </div>
 
-      <!-- Navigation Tabs -->
-      <nav class="flex items-center bg-studio-card p-1 rounded-xl border border-studio-border order-3 sm:order-2 w-full sm:w-auto justify-center">
-        <button id="tabBtnLibrary" onclick="switchTab('library')"
-          class="flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-blue-600 text-white shadow">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-          </svg>
-          <span>Deck Library</span>
+      <!-- Navigasi Tab -->
+      <nav class="flex items-center gap-1.5 bg-slate-800/70 p-1 rounded-xl border border-slate-700/60">
+        <button id="nav-library" onclick="switchTab('library')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition">
+          Deck Library
         </button>
-
-        <button id="tabBtnStats" onclick="switchTab('stats')"
-          class="flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 text-zinc-400 hover:text-zinc-100">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
-          </svg>
-          <span>Statistik Nilai</span>
+        <button id="nav-stats" onclick="switchTab('stats')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition">
+          Statistik Nilai
         </button>
       </nav>
     </div>
   </header>
 
-  <!-- Main Workspace -->
-  <main class="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8">
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
 
-    <!-- ============================================================
-         VIEW 1: DECK LIBRARY & .APKG UPLOADER
-    ============================================================ -->
-    <section id="viewLibrary" class="fade-in space-y-8">
+    <!-- ==================== VIEW 1: DECK LIBRARY ==================== -->
+    <section id="view-library" class="fade-in space-y-6">
       
-      <!-- Upload Dropzone Banner -->
-      <div class="rounded-2xl bg-gradient-to-br from-studio-card via-studio-card to-blue-950/20 border border-studio-border p-5 sm:p-7 shadow-xl">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div class="space-y-2 max-w-xl">
-            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/25 text-blue-400 text-xs font-semibold">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              <span>Otomatis Ekstrak SQLite + Media + Pilihan Ganda</span>
-            </div>
-            <h1 class="text-xl sm:text-2xl font-bold text-white">Upload File Anki (.apkg)</h1>
-            <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-              Pilih file <code class="text-blue-300 font-mono bg-blue-500/10 px-1.5 py-0.5 rounded">.apkg</code> dari komputer/HP kamu. Sistem otomatis membongkar database kartu & gambar, membuat 3 pengecoh (ABCD), dan menyimpannya ke database agar siap diakses kapan saja.
-            </p>
-            <div class="pt-1 flex flex-wrap items-center gap-4 text-xs text-zinc-300">
-              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                <input type="checkbox" id="useAiDistractorsToggle" checked class="w-4 h-4 rounded bg-zinc-800 border-zinc-600 text-blue-600 focus:ring-blue-500">
-                <span>Gunakan Gemini AI untuk pengecoh kontekstual (otomatis fallback jika offline)</span>
-              </label>
-            </div>
-          </div>
+      <!-- Upload Dropzone -->
+      <div class="bg-slate-900/90 border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-2xl p-6 sm:p-8 text-center transition cursor-pointer relative group"
+           onclick="document.getElementById('fileInput').click()">
+        <input type="file" id="fileInput" accept=".apkg,.pdf,.png,.jpg,.jpeg" class="hidden" onchange="handleUniversalFileUpload(event)" />
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 group-hover:scale-105 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+        </div>
+        <h2 class="text-base sm:text-lg font-bold text-white">Upload File Materi (.apkg, .pdf, .png, .jpg)</h2>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-md mx-auto">
+          Otomatis ekstrak kartu, teks PDF, atau OCR gambar menjadi soal pilihan ganda ABCD dan tersimpan ke cloud.
+        </p>
+        <div class="mt-3 flex flex-wrap justify-center gap-1.5 text-[11px] font-medium text-slate-300">
+          <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700">.APKG</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700">.PDF</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700">.PNG</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700">.JPG</span>
+        </div>
 
-          <!-- Interactive Drop Area -->
-          <div id="dropZone"
-            class="flex-1 max-w-md w-full border-2 border-dashed border-zinc-700 hover:border-blue-500 bg-studio-bg/70 hover:bg-blue-500/5 rounded-2xl p-6 text-center cursor-pointer transition group">
-            <input type="file" id="apkgFileInput" accept=".apkg,.zip" class="hidden" />
-            
-            <div id="uploadIdleState" class="space-y-2.5">
-              <div class="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto group-hover:scale-105 transition">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                </svg>
-              </div>
-              <div class="text-sm font-semibold text-zinc-100">
-                Klik untuk pilih file <span class="text-blue-400 underline">.apkg</span> atau drag ke sini
-              </div>
-              <p class="text-[11px] text-zinc-500">Mendukung collection.anki21, collection.anki2 & gambar media</p>
-            </div>
-
-            <!-- Processing State -->
-            <div id="uploadLoadingState" class="hidden space-y-3 py-2">
-              <div class="w-9 h-9 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin mx-auto"></div>
-              <p id="uploadStatusLabel" class="text-xs sm:text-sm font-semibold text-blue-300">Membaca arsip .apkg...</p>
-              <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden max-w-xs mx-auto">
-                <div id="uploadProgressFill" class="h-full bg-blue-500 transition-all duration-300" style="width: 20%;"></div>
-              </div>
-            </div>
+        <!-- Loading Indicator saat memproses file -->
+        <div id="uploadProgress" class="hidden mt-4 pt-4 border-t border-slate-800">
+          <div class="flex items-center justify-center gap-2 text-indigo-400 text-sm font-medium">
+            <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+            </svg>
+            <span id="uploadStatusText">Memproses file...</span>
           </div>
         </div>
       </div>
 
-      <!-- Saved Decks Header & Controls -->
-      <div>
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div class="flex items-center gap-2.5">
-            <h2 class="text-lg font-bold text-white">Deck Tersimpan</h2>
-            <span id="deckCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-studio-surface text-zinc-300 border border-studio-border">0</span>
-          </div>
-
-          <!-- Global Auto-Shuffle Toggle -->
-          <div class="flex items-center gap-2 bg-studio-card px-3 py-1.5 rounded-xl border border-studio-border">
-            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-            </svg>
-            <span class="text-xs font-medium text-zinc-300">Auto-Shuffle Soal & ABCD:</span>
-            <button id="globalAutoShuffleBtn" onclick="toggleGlobalAutoShuffle()"
-              class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition">
-              ON
-            </button>
-          </div>
+      <!-- Toolbar Library -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-base sm:text-lg text-white">Daftar Deck Tersimpan</h3>
+          <p class="text-xs text-slate-400">Klik deck untuk mulai latihan atau klik tombol ⋮ untuk hapus/export</p>
         </div>
+        <button id="btnAutoShuffleToggle" onclick="toggleGlobalAutoShuffle()"
+                class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition">
+          <span>🔀 Auto-Shuffle:</span>
+          <span id="autoShuffleLabel" class="font-bold">AKTIF</span>
+        </button>
+      </div>
 
-        <!-- Decks Grid -->
-        <div id="decksGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <!-- Deck cards rendered via JS -->
-        </div>
+      <!-- Grid Daftar Deck -->
+      <div id="deckGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Diisi otomatis via JS -->
       </div>
     </section>
 
-    <!-- ============================================================
-         VIEW 2: INTERACTIVE QUIZ PLAYER (AUTO-SHUFFLE)
-    ============================================================ -->
-    <section id="viewQuiz" class="hidden fade-in max-w-3xl mx-auto">
-      <!-- Quiz Top Control Bar -->
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-4 bg-studio-card p-3.5 rounded-2xl border border-studio-border">
-        <button onclick="exitQuizToLibrary()"
-          class="px-3 py-1.5 rounded-xl bg-studio-surface hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
-          <span>Kembali</span>
+    <!-- ==================== VIEW 2: QUIZ RUNNER ==================== -->
+    <section id="view-quiz" class="hidden fade-in max-w-2xl mx-auto space-y-5">
+      <!-- Top Bar Kuis -->
+      <div class="flex items-center justify-between gap-2 bg-slate-900 p-3.5 rounded-2xl border border-slate-800">
+        <button onclick="exitQuizToLibrary()" class="text-xs sm:text-sm font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 transition">
+          ← Keluar
         </button>
-
-        <div class="text-center flex-1 min-w-[140px]">
-          <h2 id="quizDeckTitle" class="text-xs sm:text-sm font-bold text-white truncate max-w-xs mx-auto">Deck Name</h2>
-          <div class="flex items-center justify-center gap-2 mt-0.5">
-            <span id="quizProgressLabel" class="text-[11px] font-mono text-zinc-400">Card 1 / 10</span>
-            <span id="quizShufflePill" class="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              Auto-Shuffled
-            </span>
-          </div>
+        <div class="text-center flex-1 truncate px-2">
+          <p id="quizDeckTitle" class="text-xs sm:text-sm font-bold text-white truncate">Nama Deck</p>
+          <p id="quizProgressText" class="text-[11px] text-slate-400">Soal 1 dari 10</p>
         </div>
-
-        <div class="flex items-center gap-2">
-          <div class="px-2.5 py-1.5 rounded-xl bg-studio-bg border border-studio-border text-xs font-mono">
-            <span class="text-zinc-400">Skor:</span>
-            <span id="quizLiveScore" class="font-bold text-emerald-400">0%</span>
-          </div>
-          <button onclick="reshuffleCurrentQuiz()" title="Acak Ulang Kartu & Opsi ABCD"
-            class="p-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 transition flex items-center gap-1 text-xs font-semibold">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
-            </svg>
-            <span class="hidden sm:inline">Re-Shuffle</span>
-          </button>
-        </div>
+        <button onclick="reshuffleCurrentQuiz()" class="text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-300 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+          🔀 Re-Shuffle
+        </button>
       </div>
 
       <!-- Progress Bar -->
-      <div class="w-full h-1.5 bg-studio-card rounded-full overflow-hidden mb-5">
-        <div id="quizProgressBar" class="h-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-300" style="width: 10%;"></div>
+      <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+        <div id="quizProgressBar" class="bg-indigo-500 h-full transition-all duration-300" style="width: 10%"></div>
       </div>
 
-      <!-- Active Question Card -->
-      <div id="quizCardBox" class="rounded-2xl bg-studio-card border border-studio-border p-5 sm:p-8 shadow-2xl">
-        <!-- Optional Image Media -->
-        <div id="quizMediaWrapper" class="hidden mb-6 flex justify-center">
-          <div class="p-3 rounded-2xl bg-studio-bg border border-studio-border inline-flex items-center justify-center max-w-xs">
-            <img id="quizMediaImg" src="" alt="Card Diagram" class="max-h-44 w-auto rounded-lg object-contain" />
-          </div>
+      <!-- Card Soal -->
+      <div id="quizCardContainer" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-7 space-y-5 shadow-xl">
+        <div id="quizImageWrapper" class="hidden rounded-xl overflow-hidden bg-slate-950 border border-slate-800 flex justify-center p-2">
+          <img id="quizImage" src="" alt="Gambar Soal" class="max-h-60 object-contain rounded-lg" />
         </div>
 
-        <!-- Question Text -->
-        <div class="text-center mb-7">
-          <h3 id="quizQuestionText" class="text-lg sm:text-2xl font-semibold text-white leading-relaxed">
-            Question prompt
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Pertanyaan</span>
+          <h3 id="quizQuestionText" class="text-base sm:text-lg font-bold text-white mt-1 leading-relaxed">
+            Memuat soal...
           </h3>
         </div>
 
-        <!-- 4 Shuffled Options -->
-        <div id="quizOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-
-        <!-- Feedback Banner -->
-        <div id="quizFeedbackBanner" class="hidden mt-6 p-4 rounded-xl border text-sm">
-          <div class="flex items-start gap-3">
-            <div id="quizFeedbackIcon" class="mt-0.5 shrink-0"></div>
-            <div>
-              <p id="quizFeedbackTitle" class="font-bold text-base"></p>
-              <p id="quizFeedbackSub" class="text-zinc-300 text-xs sm:text-sm mt-1"></p>
-            </div>
-          </div>
+        <!-- Opsi A, B, C, D -->
+        <div id="quizOptionsContainer" class="space-y-2.5">
+          <!-- Diisi via JS -->
         </div>
 
-        <!-- Footer Controls -->
-        <div class="mt-7 pt-5 border-t border-studio-border flex items-center justify-between gap-3">
-          <div class="hidden sm:flex items-center gap-2 text-xs text-zinc-500">
-            <kbd class="px-1.5 py-0.5 rounded bg-studio-surface border border-studio-border text-zinc-300 font-mono">1-4</kbd>
-            <span>atau</span>
-            <kbd class="px-1.5 py-0.5 rounded bg-studio-surface border border-studio-border text-zinc-300 font-mono">A-D</kbd>
-            <span>Jawab</span>
-            <span class="mx-1">•</span>
-            <kbd class="px-1.5 py-0.5 rounded bg-studio-surface border border-studio-border text-zinc-300 font-mono">Enter</kbd>
-            <span>Lanjut</span>
-          </div>
-
-          <button id="quizNextBtn" disabled onclick="advanceQuizCard()"
-            class="w-full sm:w-auto ml-auto px-6 py-3 rounded-xl font-semibold text-sm bg-studio-surface text-zinc-500 cursor-not-allowed transition flex items-center justify-center gap-2">
-            <span id="quizNextBtnLabel">Pilih Jawaban</span>
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-            </svg>
+        <!-- Feedback & Tombol Lanjut -->
+        <div id="quizFeedbackBox" class="hidden pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
+          <p id="quizFeedbackText" class="text-xs sm:text-sm font-semibold"></p>
+          <button id="btnNextQuestion" onclick="advanceQuizCard()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition">
+            Soal Berikutnya →
           </button>
         </div>
       </div>
 
-      <!-- Quiz Result Summary Card -->
-      <div id="quizResultBox" class="hidden rounded-2xl bg-studio-card border border-studio-border p-6 sm:p-10 text-center shadow-2xl space-y-6">
-        <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto">
-          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+      <!-- Hasil Akhir Sesi -->
+      <div id="quizResultContainer" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 text-center space-y-5">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-3xl">
+          🎯
         </div>
-
         <div>
-          <h3 class="text-2xl font-bold text-white">Sesi Selesai & Tercatat!</h3>
-          <p id="resultTimestampLabel" class="text-xs font-mono text-blue-400 mt-1">Tersimpan pada: --</p>
+          <h3 class="text-xl font-extrabold text-white">Sesi Latihan Selesai!</h3>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">Skor otomatis dicatat ke statistik jam & tanggal hari ini.</p>
         </div>
 
         <div class="grid grid-cols-3 gap-3 max-w-md mx-auto">
-          <div class="p-4 rounded-xl bg-studio-bg border border-studio-border">
-            <div id="resPercent" class="text-2xl font-extrabold font-mono text-blue-400">0%</div>
-            <div class="text-xs text-zinc-400 mt-1">Nilai Akhir</div>
+          <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
+            <p class="text-[11px] text-slate-400">Benar</p>
+            <p id="resCorrect" class="text-lg font-extrabold text-emerald-400">0</p>
           </div>
-          <div class="p-4 rounded-xl bg-studio-bg border border-studio-border">
-            <div id="resCorrect" class="text-2xl font-extrabold font-mono text-emerald-400">0</div>
-            <div class="text-xs text-zinc-400 mt-1">Benar</div>
+          <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
+            <p class="text-[11px] text-slate-400">Total Soal</p>
+            <p id="resTotal" class="text-lg font-extrabold text-white">0</p>
           </div>
-          <div class="p-4 rounded-xl bg-studio-bg border border-studio-border">
-            <div id="resWrong" class="text-2xl font-extrabold font-mono text-rose-400">0</div>
-            <div class="text-xs text-zinc-400 mt-1">Salah</div>
+          <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl">
+            <p class="text-[11px] text-slate-400">Nilai Akhir</p>
+            <p id="resPercentage" class="text-lg font-extrabold text-indigo-400">0%</p>
           </div>
         </div>
 
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-lg mx-auto pt-2">
-          <button onclick="reshuffleCurrentQuiz()"
-            class="w-full sm:w-auto flex-1 px-5 py-3 rounded-xl font-semibold text-sm bg-blue-600 hover:bg-blue-500 text-white transition flex items-center justify-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <button onclick="viewDeckStatistics(currentQuiz.deck.id)"
-            class="w-full sm:w-auto flex-1 px-5 py-3 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center justify-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
-            </svg>
-            <span>Lihat Grafik Nilai</span>
+        <div class="flex flex-wrap justify-center gap-3 pt-2">
+          <button onclick="startDeckQuiz(currentQuizDeckId)" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition">
+            🔀 Ulangi (Acak Baru)
+          </button>
+          <button onclick="viewDeckStatistics(currentQuizDeckId)" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition">
+            📈 Lihat Grafik Nilai
           </button>
         </div>
       </div>
     </section>
 
-    <!-- ============================================================
-         VIEW 3: STATISTIK PERKEMBANGAN NILAI (2-STEP FLOW PER .APKG)
-    ============================================================ -->
-    <section id="viewStats" class="hidden fade-in space-y-6">
+    <!-- ==================== VIEW 3: STATISTIK PER DECK (2 TAHAP) ==================== -->
+    <section id="view-stats" class="hidden fade-in space-y-6">
       
-      <!-- TAHAP 1: KOTAK BESAR DAFTAR DECK (.APKG) -->
-      <div id="statsStepSelectDeck" class="max-w-4xl mx-auto">
-        <div class="rounded-2xl bg-studio-card border border-studio-border p-6 sm:p-8 shadow-2xl space-y-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-studio-border">
-            <div class="flex items-center gap-3.5">
-              <div class="w-11 h-11 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-              </div>
-              <div>
-                <h1 class="text-lg sm:text-2xl font-bold text-white">Pilih Deck (.apkg) untuk Melihat Statistik Nilai</h1>
-                <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">Klik salah satu deck di bawah untuk melihat grafik perkembangan skor dari jam ke jam dan tanggal ke tanggal.</p>
-              </div>
-            </div>
-            <span id="statsDeckListCount" class="self-start sm:self-center px-3 py-1 rounded-full text-xs font-mono font-semibold bg-studio-bg text-zinc-300 border border-studio-border">
-              0 Deck
-            </span>
-          </div>
+      <!-- TAHAP 1: Kotak Besar Pilihan Deck -->
+      <div id="statsDeckSelectorPanel" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-8 shadow-xl space-y-5">
+        <div class="border-b border-slate-800 pb-4">
+          <h2 class="text-lg sm:text-xl font-extrabold text-white">Statistik Perkembangan Nilai Per Deck</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">Pilih salah satu file materi di bawah ini untuk melihat grafik perkembangan nilai dari jam ke jam dan tanggal ke tanggal.</p>
+        </div>
 
-          <!-- Vertical List of Decks inside the Large Box -->
-          <div id="statsDeckSelectorList" class="space-y-3">
-            <!-- Deck list items injected via JS -->
-          </div>
+        <div id="statsDeckListContainer" class="space-y-3">
+          <!-- Daftar deck diisi otomatis via JS -->
         </div>
       </div>
 
-      <!-- TAHAP 2: DETAIL GRAFIK & RIWAYAT NILAI PER DECK -->
-      <div id="statsStepDeckDetail" class="hidden fade-in space-y-6">
-        <!-- Top Navigation Bar inside Stats Detail -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-studio-card p-4 sm:p-5 rounded-2xl border border-studio-border shadow-lg">
-          <div class="flex items-center gap-3.5">
-            <button type="button" onclick="backToStatsDeckList()"
-              class="px-3.5 py-2 rounded-xl bg-studio-surface hover:bg-zinc-700 border border-studio-border text-zinc-200 hover:text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-              </svg>
-              <span>Kembali ke Daftar Deck</span>
-            </button>
-            <div class="min-w-0">
-              <span class="text-[10px] font-mono uppercase tracking-wider text-blue-400 block">Statistik Deck Aktif</span>
-              <h2 id="statsActiveDeckTitle" class="text-base sm:text-xl font-bold text-white truncate">Deck Name</h2>
-            </div>
-          </div>
-
-          <button type="button" id="statsQuickStartQuizBtn"
-            class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md shadow-blue-600/20 flex items-center justify-center gap-1.5 transition self-start sm:self-center">
-            <span>Latihan Deck Ini</span>
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-            </svg>
+      <!-- TAHAP 2: Detail Grafik & Riwayat Deck Terpilih -->
+      <div id="statsDetailPanel" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 p-4 rounded-2xl border border-slate-800">
+          <button onclick="backToStatsDeckList()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-semibold text-white transition">
+            ← Kembali ke Daftar Deck
           </button>
-        </div>
-
-        <!-- 3 KPI Summary Cards for Selected Deck -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          <div class="p-4 sm:p-5 rounded-2xl bg-studio-card border border-studio-border">
-            <div class="text-xs font-medium text-zinc-400">Total Sesi Latihan</div>
-            <div id="kpiTotalSessions" class="text-2xl sm:text-3xl font-extrabold font-mono text-white mt-1.5">0</div>
-            <div class="text-[11px] text-zinc-500 mt-1">Sesi selesai pada deck ini</div>
-          </div>
-          <div class="p-4 sm:p-5 rounded-2xl bg-studio-card border border-studio-border">
-            <div class="text-xs font-medium text-zinc-400">Rata-rata Skor</div>
-            <div id="kpiAvgScore" class="text-2xl sm:text-3xl font-extrabold font-mono text-blue-400 mt-1.5">0%</div>
-            <div class="text-[11px] text-zinc-500 mt-1">Akurasi rata-rata deck ini</div>
-          </div>
-          <div class="p-4 sm:p-5 rounded-2xl bg-studio-card border border-studio-border">
-            <div class="text-xs font-medium text-zinc-400">Nilai Tertinggi</div>
-            <div id="kpiMaxScore" class="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-400 mt-1.5">0%</div>
-            <div class="text-[11px] text-zinc-500 mt-1">Rekor terbaik deck ini</div>
+          <div class="text-right">
+            <span class="text-[11px] uppercase tracking-wider text-indigo-400 font-bold">Statistik Materi</span>
+            <h3 id="statsDetailTitle" class="text-sm sm:text-base font-bold text-white">Nama Deck</h3>
           </div>
         </div>
 
-        <!-- Line/Area Chart Card for Selected Deck -->
-        <div class="rounded-2xl bg-studio-card border border-studio-border p-4 sm:p-6 shadow-xl">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 class="text-sm sm:text-base font-bold text-white">Grafik Progres Nilai (Tanggal & Jam)</h3>
-              <p id="statsSelectedDeckSubtitle" class="text-xs text-blue-400 font-medium mt-0.5">--</p>
-            </div>
-            <span class="text-[11px] font-mono text-zinc-400 bg-studio-bg px-2.5 py-1 rounded-lg border border-studio-border">Format: DD MMM YYYY, HH:mm</span>
+        <!-- 3 Kartu Ringkasan -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+            <p class="text-xs text-slate-400">Total Sesi</p>
+            <p id="statTotalSessions" class="text-xl sm:text-2xl font-extrabold text-white mt-1">0</p>
           </div>
-          <div class="relative w-full h-64 sm:h-80">
-            <canvas id="scoreProgressionChart"></canvas>
+          <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+            <p class="text-xs text-slate-400">Rata-rata Nilai</p>
+            <p id="statAvgScore" class="text-xl sm:text-2xl font-extrabold text-indigo-400 mt-1">0%</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+            <p class="text-xs text-slate-400">Nilai Tertinggi</p>
+            <p id="statBestScore" class="text-xl sm:text-2xl font-extrabold text-emerald-400 mt-1">0%</p>
           </div>
         </div>
 
-        <!-- Detailed Study History Log Table for Selected Deck -->
-        <div class="rounded-2xl bg-studio-card border border-studio-border overflow-hidden">
-          <div class="px-5 py-4 border-b border-studio-border flex items-center justify-between">
-            <h3 class="text-sm sm:text-base font-bold text-white">Riwayat Sesi Latihan Deck Ini</h3>
-            <span id="logCountText" class="text-xs text-zinc-400 font-mono">0 sesi</span>
+        <!-- Grafik Perkembangan Nilai -->
+        <div class="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-2xl">
+          <h4 class="text-sm font-bold text-white mb-4">Grafik Perkembangan Nilai (Tanggal & Jam)</h4>
+          <div class="h-64 sm:h-72 w-full">
+            <canvas id="scoreProgressChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Tabel Riwayat Pengerjaan -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+          <div class="p-4 border-b border-slate-800">
+            <h4 class="text-sm font-bold text-white">Riwayat Sesi Latihan</h4>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="border-b border-studio-border bg-studio-bg/60 text-[11px] font-mono uppercase text-zinc-400">
-                  <th class="py-3 px-5">Waktu (Tanggal & Jam)</th>
-                  <th class="py-3 px-5 text-center">Skor Benar / Total</th>
-                  <th class="py-3 px-5 text-right">Persentase Nilai (%)</th>
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-950/60 text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-3 px-4">Tanggal & Jam</th>
+                  <th class="py-3 px-4">Skor Benar</th>
+                  <th class="py-3 px-4">Persentase</th>
                 </tr>
               </thead>
-              <tbody id="studyLogsTableBody" class="divide-y divide-studio-border/60 text-xs sm:text-sm">
-                <!-- Rows injected via JS -->
+              <tbody id="statsHistoryTableBody" class="divide-y divide-slate-800/70">
+                <!-- Diisi via JS -->
               </tbody>
             </table>
           </div>
@@ -454,355 +268,809 @@
 
   </main>
 
-  <!-- ============================================================
-       MODAL: DELETE DECK CONFIRMATION (CUSTOM UI - NO confirm())
-  ============================================================ -->
-  <div id="deleteConfirmModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-studio-card border border-studio-border rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 fade-in">
-      <div class="flex items-center gap-3 text-rose-400">
-        <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-          </svg>
-        </div>
-        <div>
-          <h3 class="text-base font-bold text-white">Hapus Deck Ini?</h3>
-          <p class="text-xs text-zinc-400">Tindakan ini tidak dapat dibatalkan.</p>
-        </div>
-      </div>
-
-      <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-        Deck <strong id="deleteTargetTitle" class="text-white">"Deck Name"</strong> beserta seluruh kartu dan riwayat statistiknya akan dihapus dari penyimpanan lokal maupun Supabase.
-      </p>
-
-      <div class="flex items-center justify-end gap-2.5 pt-2">
-        <button onclick="closeDeleteModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-studio-surface hover:bg-zinc-700 text-zinc-200 transition">
-          Batal
-        </button>
-        <button id="confirmDeleteBtn" class="px-5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/20 transition">
-          Ya, Hapus Deck
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ============================================================
-       JAVASCRIPT APPLICATION LOGIC
-  ============================================================ -->
   <script>
-    // ------------------------------------------------------------
-    // 1. SAMPLE CISCO SVG DATA URLS & PRELOADED DECK
-    // ------------------------------------------------------------
-    function svgToDataUrl(svgStr) {
-      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgStr.trim());
-    }
-
-    const SAMPLE_SVGS = {
-      router: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none"><circle cx="60" cy="60" r="48" fill="#0284c7" stroke="#38bdf8" stroke-width="3"/><path d="M31 31L49 49M49 49V37M49 49H37M89 89L71 71M71 71V83M71 71H83M71 49L89 31M89 31H77M89 31V43M49 71L31 89M31 89H43M31 89V77" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`),
-      switch: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none"><rect x="14" y="28" width="92" height="64" rx="8" fill="#0284c7" stroke="#38bdf8" stroke-width="3"/><path d="M28 45H66M66 45L58 39M66 45L58 51M92 55H54M54 55L62 49M54 55L62 61M28 65H66M66 65L58 59M66 65L58 71M92 75H54M54 75L62 69M54 75L62 81" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`),
-      firewall: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none"><rect x="18" y="24" width="84" height="72" rx="6" fill="#9a3412" stroke="#fb923c" stroke-width="3"/><rect x="22" y="28" width="36" height="13" rx="1.5" fill="#ea580c"/><rect x="62" y="28" width="36" height="13" rx="1.5" fill="#dc2626"/><rect x="22" y="45" width="18" height="13" rx="1.5" fill="#dc2626"/><rect x="44" y="45" width="32" height="13" rx="1.5" fill="#ea580c"/><rect x="80" y="45" width="18" height="13" rx="1.5" fill="#dc2626"/><rect x="22" y="62" width="36" height="13" rx="1.5" fill="#ea580c"/><rect x="62" y="62" width="36" height="13" rx="1.5" fill="#dc2626"/></svg>`),
-      server: svgToDataUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none"><rect x="34" y="14" width="52" height="92" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="3"/><rect x="42" y="23" width="36" height="10" rx="2" fill="#0284c7"/><rect x="42" y="38" width="36" height="10" rx="2" fill="#0284c7"/><circle cx="46" cy="97" r="3" fill="#34d399"/></svg>`)
-    };
-
-    const SAMPLE_DECK_ID = 'sample-deck-network-devices-01';
-    const SAMPLE_DECK = {
-      id: SAMPLE_DECK_ID,
-      title: 'Day 01 Flashcards - Network Devices',
-      created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-      cards: [
-        {
-          id: 'sc-1',
-          question: 'A computer network is a digital telecommunications network which allows [...] to share resources.',
-          image_url: null,
-          correct_answer: 'nodes',
-          distractors: ['protocols', 'cables', 'firewalls']
-        },
-        {
-          id: 'sc-2',
-          question: "[...] and [...] are also known as 'end hosts' or 'endpoints'.",
-          image_url: null,
-          correct_answer: 'Servers / clients',
-          distractors: ['Routers / switches', 'Firewalls / hubs', 'Modems / repeaters']
-        },
-        {
-          id: 'sc-3',
-          question: 'What does this Cisco network symbol represent?',
-          image_url: SAMPLE_SVGS.router,
-          correct_answer: 'Router',
-          distractors: ['Switch', 'Firewall', 'Server']
-        },
-        {
-          id: 'sc-4',
-          question: 'What does this Cisco network symbol represent?',
-          image_url: SAMPLE_SVGS.switch,
-          correct_answer: 'Switch',
-          distractors: ['Router', 'Client', 'Firewall']
-        },
-        {
-          id: 'sc-5',
-          question: 'What does this network symbol represent?',
-          image_url: SAMPLE_SVGS.firewall,
-          correct_answer: 'Firewall',
-          distractors: ['Switch', 'Server', 'Router']
-        },
-        {
-          id: 'sc-6',
-          question: 'What does this network symbol represent?',
-          image_url: SAMPLE_SVGS.server,
-          correct_answer: 'Server',
-          distractors: ['Firewall', 'Router', 'Client']
-        },
-        {
-          id: 'sc-7',
-          question: 'A [...] provides connectivity to hosts within the same LAN.',
-          image_url: null,
-          correct_answer: 'switch',
-          distractors: ['router', 'firewall', 'modem']
-        },
-        {
-          id: 'sc-8',
-          question: 'What kind of network device is a Cisco Firepower?',
-          image_url: null,
-          correct_answer: 'Firewall',
-          distractors: ['Router', 'Switch', 'Server']
-        }
-      ]
-    };
-
-    const SAMPLE_LOGS = [
-      {
-        id: 'log-1',
-        deck_id: SAMPLE_DECK_ID,
-        deck_title: 'Day 01 Flashcards - Network Devices',
-        score: 5,
-        total_cards: 8,
-        percentage: 62.5,
-        studied_at: new Date(Date.now() - 3600000 * 26).toISOString()
-      },
-      {
-        id: 'log-2',
-        deck_id: SAMPLE_DECK_ID,
-        deck_title: 'Day 01 Flashcards - Network Devices',
-        score: 6,
-        total_cards: 8,
-        percentage: 75.0,
-        studied_at: new Date(Date.now() - 3600000 * 5).toISOString()
-      },
-      {
-        id: 'log-3',
-        deck_id: SAMPLE_DECK_ID,
-        deck_title: 'Day 01 Flashcards - Network Devices',
-        score: 7,
-        total_cards: 8,
-        percentage: 87.5,
-        studied_at: new Date(Date.now() - 3600000 * 1.5).toISOString()
-      }
-    ];
-
-    // ------------------------------------------------------------
-    // 2. INDEXEDDB + LOCALSTORAGE PERSISTENCE LAYER
-    // ------------------------------------------------------------
-    const DB_NAME = 'AnkiMCStudioDB';
-    const DB_VERSION = 1;
-    let idb = null;
-
-    function initIndexedDB() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains('decks')) {
-            db.createObjectStore('decks', { keyPath: 'id' });
-          }
-          if (!db.objectStoreNames.contains('study_logs')) {
-            db.createObjectStore('study_logs', { keyPath: 'id' });
-          }
-        };
-        req.onsuccess = (e) => {
-          idb = e.target.result;
-          resolve(idb);
-        };
-        req.onerror = (e) => reject(e.target.error);
-      });
-    }
-
-    function idbGetAll(storeName) {
-      return new Promise((resolve, reject) => {
-        const tx = idb.transaction(storeName, 'readonly');
-        const store = tx.objectStore(storeName);
-        const req = store.getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    function idbPut(storeName, item) {
-      return new Promise((resolve, reject) => {
-        const tx = idb.transaction(storeName, 'readwrite');
-        const store = tx.objectStore(storeName);
-        const req = store.put(item);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    function idbDelete(storeName, key) {
-      return new Promise((resolve, reject) => {
-        const tx = idb.transaction(storeName, 'readwrite');
-        const store = tx.objectStore(storeName);
-        const req = store.delete(key);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    // ------------------------------------------------------------
-    // 3. SUPABASE CLIENT & STATE MANAGEMENT
-    // ------------------------------------------------------------
-    const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co'; // <-- Ganti dengan Project URL Supabase kamu
-    const SUPABASE_ANON_KEY = 'sb_publishable_CoRiJEQUWNXRmEPx1j5Asw_IDVXeKnO';
+    // =========================================================================
+    // KONFIGURASI SUPABASE
+    // =========================================================================
+    // Tempelkan Project URL Supabase kamu di baris bawah ini (dari Settings > API):
+    const SUPABASE_URL = "https://GANTI_DENGAN_PROJECT_URL_KAMU.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_CoRiJEQUWNXRmEPx1j5Asw_IDVXeKnO";
 
     let supabaseClient = null;
-    let appDecks = [];
-    let appLogs = [];
-    let globalAutoShuffle = true;
-    let openMenuDeckId = null;
-    let pendingDeleteDeckId = null;
+    if (SUPABASE_URL && !SUPABASE_URL.includes("GANTI_DENGAN")) {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    // Konfigurasi PDF.js worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // =========================================================================
+    // STATE APLIKASI
+    // =========================================================================
+    let decks = [];
+    let studyLogs = [];
+    let autoShuffleEnabled = true;
+
+    let currentQuizDeckId = null;
+    let currentQuizCards = [];
+    let currentCardIndex = 0;
+    let currentQuizScore = 0;
     let scoreChartInstance = null;
-    let activeStatsDeckId = null;
 
-    // Quiz Session State
-    let currentQuiz = {
-      deck: null,
-      questions: [], // { question, image_url, options: [{text, isCorrect}], explanation }
-      index: 0,
-      answered: false,
-      correctCount: 0,
-      answeredCount: 0
-    };
-
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      const el = document.createElement('div');
-      const colors = {
-        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
-        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
-        info: 'bg-zinc-900/95 border-blue-500/50 text-zinc-100'
-      };
-      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2.5 fade-in ${colors[type] || colors.info}`;
-      el.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-emerald-400' : type === 'error' ? 'bg-rose-400' : 'bg-blue-400'} shrink-0"></span><span>${message}</span>`;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(6px)';
-        el.style.transition = 'all 0.25s ease';
-        setTimeout(() => el.remove(), 260);
-      }, 3400);
+    // =========================================================================
+    // INISIALISASI & PENYIMPANAN (SUPABASE + FALLBACK LOCALSTORAGE)
+    // =========================================================================
+    async function initApp() {
+      await loadAllData();
+      renderDeckLibrary();
     }
 
-    function initSupabaseFromStorage() {
-      if (
-        SUPABASE_URL &&
-        !SUPABASE_URL.includes('YOUR_PROJECT_ID') &&
-        SUPABASE_ANON_KEY &&
-        window.supabase
-      ) {
-        try {
-          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-          return true;
-        } catch (err) {
-          console.error('Supabase init failed:', err);
-        }
-      }
-      supabaseClient = null;
-      return false;
-    }
-
-    // ------------------------------------------------------------
-    // 4. LOAD & SYNC DECKS + STUDY LOGS
-    // ------------------------------------------------------------
     async function loadAllData() {
-      // Seed sample data on first ever run
-      const hasSeeded = localStorage.getItem('ankimc_seeded_v1');
-      if (!hasSeeded) {
-        await idbPut('decks', SAMPLE_DECK);
-        for (const lg of SAMPLE_LOGS) {
-          await idbPut('study_logs', lg);
-        }
-        localStorage.setItem('ankimc_seeded_v1', 'true');
-      }
-
-      let localDecks = await idbGetAll('decks');
-      let localLogs = await idbGetAll('study_logs');
-
       if (supabaseClient) {
         try {
-          const { data: sbDecks, error: deckErr } = await supabaseClient
+          const { data: dbDecks, error: deckErr } = await supabaseClient
             .from('decks')
-            .select('id, title, created_at, cards(id, question, image_url, correct_answer, distractors)')
+            .select('*, cards(*)')
             .order('created_at', { ascending: false });
 
-          if (!deckErr && sbDecks) {
-            // Merge cloud decks with local decks
-            const cloudIds = new Set(sbDecks.map(d => d.id));
-            const merged = [...sbDecks];
-            for (const ld of localDecks) {
-              if (!cloudIds.has(ld.id)) merged.push(ld);
-            }
-            appDecks = merged;
-          } else {
-            appDecks = localDecks;
-          }
-
-          const { data: sbLogs, error: logErr } = await supabaseClient
+          const { data: dbLogs, error: logErr } = await supabaseClient
             .from('study_logs')
             .select('*')
             .order('studied_at', { ascending: true });
 
-          if (!logErr && sbLogs) {
-            const deckMap = Object.fromEntries(appDecks.map(d => [d.id, d.title]));
-            const formattedCloudLogs = sbLogs.map(l => ({
-              ...l,
-              deck_title: deckMap[l.deck_id] || 'Unknown Deck'
+          if (!deckErr && dbDecks) {
+            decks = dbDecks.map(d => ({
+              id: d.id,
+              title: d.title,
+              createdAt: d.created_at,
+              cards: (d.cards || []).map(c => ({
+                id: c.id,
+                question: c.question,
+                imageUrl: c.image_url,
+                correctAnswer: c.correct_answer,
+                distractors: c.distractors || []
+              }))
             }));
-            const cloudLogIds = new Set(formattedCloudLogs.map(l => l.id));
-            const mergedLogs = [...formattedCloudLogs];
-            for (const ll of localLogs) {
-              if (!cloudLogIds.has(ll.id)) mergedLogs.push(ll);
-            }
-            appLogs = mergedLogs;
-          } else {
-            appLogs = localLogs;
           }
+
+          if (!logErr && dbLogs) {
+            studyLogs = dbLogs.map(l => ({
+              id: l.id,
+              deckId: l.deck_id,
+              score: l.score,
+              totalCards: l.total_cards,
+              percentage: parseFloat(l.percentage),
+              studiedAt: l.studied_at
+            }));
+          }
+          return;
         } catch (err) {
-          console.warn('Fallback to IndexedDB due to Supabase fetch error:', err);
-          appDecks = localDecks;
-          appLogs = localLogs;
+          console.warn("Gagal memuat dari Supabase, menggunakan penyimpanan lokal:", err);
         }
-      } else {
-        appDecks = localDecks;
-        appLogs = localLogs;
       }
 
-      // Sort decks newest first, logs oldest-to-newest for timeline chart
-      appDecks.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      appLogs.sort((a, b) => new Date(a.studied_at) - new Date(b.studied_at));
+      // Fallback LocalStorage jika SUPABASE_URL belum diisi
+      decks = JSON.parse(localStorage.getItem('ankimc_decks') || '[]');
+      studyLogs = JSON.parse(localStorage.getItem('ankimc_logs') || '[]');
+    }
 
-      renderDecksLibrary();
-      if (!document.getElementById('viewStats').classList.contains('hidden')) {
-        if (activeStatsDeckId && appDecks.some(d => d.id === activeStatsDeckId)) {
-          openDeckStatsDetail(activeStatsDeckId);
+    function saveLocalFallback() {
+      localStorage.setItem('ankimc_decks', JSON.stringify(decks));
+      localStorage.setItem('ankimc_logs', JSON.stringify(studyLogs));
+    }
+
+    // =========================================================================
+    // SANITASI TEKS (ANTI-XSS)
+    // =========================================================================
+    function sanitizeText(rawHtml) {
+      if (!rawHtml) return "";
+      const tempDiv = document.createElement('div');
+      tempDiv.innerHTML = rawHtml;
+      return (tempDiv.textContent || tempDiv.innerText || "").replace(/\s+/g, ' ').trim();
+    }
+
+    // =========================================================================
+    // UNIVERSAL FILE UPLOADER (.APKG, .PDF, .PNG, .JPG)
+    // =========================================================================
+    async function handleUniversalFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const progressBox = document.getElementById('uploadProgress');
+      const statusText = document.getElementById('uploadStatusText');
+      progressBox.classList.remove('hidden');
+
+      const fileName = file.name;
+      const ext = fileName.split('.').pop().toLowerCase();
+      const deckTitle = fileName.replace(/\.[^/.]+$/, "");
+
+      try {
+        let extractedPairs = [];
+
+        if (ext === 'apkg') {
+          statusText.textContent = "Membongkar paket .apkg & database SQLite...";
+          extractedPairs = await parseApkgFile(file);
+        } else if (ext === 'pdf') {
+          statusText.textContent = "Membaca & mengekstrak teks halaman PDF...";
+          extractedPairs = await parsePdfFile(file);
+        } else if (['png', 'jpg', 'jpeg'].includes(ext)) {
+          statusText.textContent = "Membaca teks pada gambar (OCR)...";
+          extractedPairs = await parseImageFile(file);
         } else {
-          renderStatsDeckSelectionList();
+          alert("Format file tidak didukung. Gunakan .apkg, .pdf, .png, atau .jpg");
+          progressBox.classList.add('hidden');
+          return;
         }
+
+        if (!extractedPairs || extractedPairs.length === 0) {
+          alert("Tidak ditemukan pasangan soal/materi yang cukup di dalam file tersebut.");
+          progressBox.classList.add('hidden');
+          return;
+        }
+
+        statusText.textContent = `Menyusun ${extractedPairs.length} soal pilihan ganda ABCD...`;
+        const generatedCards = generateMultipleChoiceCards(extractedPairs);
+
+        statusText.textContent = "Menyimpan deck ke database...";
+        await saveNewDeck(deckTitle, generatedCards);
+
+        renderDeckLibrary();
+      } catch (err) {
+        console.error(err);
+        alert("Terjadi kesalahan saat memproses file: " + err.message);
+      } finally {
+        progressBox.classList.add('hidden');
+        event.target.value = "";
       }
     }
 
-    // ------------------------------------------------------------
-    // 5. REAL .APKG CLIENT-SIDE PARSER + DISTRACTOR GENERATOR
-    // ------------------------------------------------------------
-    function shuffleArray(array) {
-      const arr = [...array];
+    // 1. Parser .APKG
+    async function parseApkgFile(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const zip = await JSZip.loadAsync(arrayBuffer);
+
+      // Baca peta media (angka -> nama file gambar)
+      const mediaMap = {};
+      if (zip.file("media")) {
+        const mediaJsonStr = await zip.file("media").async("string");
+        const parsedMedia = JSON.parse(mediaJsonStr);
+        for (const [key, val] of Object.entries(parsedMedia)) {
+          mediaMap[val] = key;
+        }
+      }
+
+      // Cari file database Anki
+      const dbFile = zip.file("collection.anki21") || zip.file("collection.anki2");
+      if (!dbFile) throw new Error("Database Anki tidak ditemukan di dalam .apkg");
+
+      const dbUint8 = await dbFile.async("uint8array");
+      const SQL = await initSqlJs({
+        locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}`
+      });
+      const db = new SQL.Database(dbUint8);
+
+      const res = db.exec("SELECT flds FROM notes");
+      if (!res.length) return [];
+
+      const pairs = [];
+      for (const row of res[0].values) {
+        const fields = String(row[0]).split('\x1f');
+        const frontRaw = fields[0] || "";
+        const backRaw = fields[1] || "";
+
+        // Cek apakah ada tag <img src="..."> di bagian depan atau belakang
+        let imageDataUrl = null;
+        const imgMatch = (frontRaw + " " + backRaw).match(/<img[^>]+src=["']([^"']+)["']/i);
+        if (imgMatch && imgMatch[1]) {
+          const imgFilename = imgMatch[1];
+          const zipKey = mediaMap[imgFilename];
+          if (zipKey && zip.file(zipKey)) {
+            const base64Img = await zip.file(zipKey).async("base64");
+            const imgExt = imgFilename.split('.').pop().toLowerCase();
+            const mime = imgExt === 'png' ? 'image/png' : 'image/jpeg';
+            imageDataUrl = `data:${mime};base64,${base64Img}`;
+          }
+        }
+
+        const qText = sanitizeText(frontRaw);
+        const aText = sanitizeText(backRaw);
+
+        if ((qText || imageDataUrl) && aText) {
+          pairs.push({
+            question: qText || "Identifikasi gambar berikut:",
+            answer: aText,
+            imageUrl: imageDataUrl
+          });
+        }
+      }
+      return pairs;
+    }
+
+    // 2. Parser .PDF
+    async function parsePdfFile(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = "";
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        const pageLines = textContent.items.map(item => item.str).join(" ");
+        fullText += pageLines + "\n";
+      }
+
+      return extractPairsFromPlainText(fullText);
+    }
+
+    // 3. Parser Gambar (.PNG / .JPG) via OCR + simpan gambar ke kartu
+    async function parseImageFile(file) {
+      const imageDataUrl = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.readAsDataURL(file);
+      });
+
+      const result = await Tesseract.recognize(imageDataUrl, 'eng+ind');
+      const ocrText = result.data.text || "";
+      const pairs = extractPairsFromPlainText(ocrText);
+
+      // Jika teks OCR berisi pasangan istilah, sematkan gambar ke soalnya
+      if (pairs.length > 0) {
+        return pairs.map(p => ({ ...p, imageUrl: imageDataUrl }));
+      }
+
+      // Fallback jika gambar berupa diagram tanpa pola titik dua/tanda tanya
+      const cleanLines = ocrText.split('\n').map(l => l.trim()).filter(l => l.length > 3);
+      if (cleanLines.length >= 2) {
+        return [{
+          question: `Berdasarkan gambar materi ini, manakah pernyataan/istilah yang tepat?`,
+          answer: cleanLines[0],
+          imageUrl: imageDataUrl
+        }];
+      }
+      return [];
+    }
+
+    // Helper: Ubah teks mentah PDF/OCR menjadi pasangan Pertanyaan & Jawaban
+    function extractPairsFromPlainText(rawText) {
+      const lines = rawText
+        .split(/\r?\n|(?<=\.)\s+/)
+        .map(l => l.trim())
+        .filter(l => l.length > 8);
+
+      const pairs = [];
+      for (const line of lines) {
+        // Pola 1: "Istilah : Penjelasan" atau "Istilah - Penjelasan"
+        const sepMatch = line.match(/^([^:–-]{3,60})\s*[:–-]\s*(.{6,})$/);
+        if (sepMatch) {
+          pairs.push({
+            question: `Apa yang dimaksud dengan "${sepMatch[1].trim()}"?`,
+            answer: sepMatch[2].trim(),
+            imageUrl: null
+          });
+        }
+      }
+
+      // Jika tidak ada pola titik dua, buat soal melengkapi kalimat dari baris teks
+      if (pairs.length < 2) {
+        for (let i = 0; i < lines.length - 1; i += 2) {
+          pairs.push({
+            question: lines[i],
+            answer: lines[i + 1],
+            imageUrl: null
+          });
+        }
+      }
+      return pairs.slice(0, 60); // Batasi maksimal 60 kartu per upload agar ringan
+    }
+
+    // Generate 3 Pengecoh (Distractors) dari jawaban kartu lain di deck yang sama
+    function generateMultipleChoiceCards(pairs) {
+      const allAnswers = [...new Set(pairs.map(p => p.answer))];
+      const fallbackPool = [
+        "Tidak termasuk dalam konfigurasi standar",
+        "Protokol lapisan aplikasi non-enkripsi",
+        "Perangkat keras penyimpanan sementara",
+        "Metode transmisi sinyal analog"
+      ];
+
+      return pairs.map((item, idx) => {
+        const otherAnswers = allAnswers.filter(ans => ans !== item.answer);
+        const shuffledOthers = shuffleArray([...otherAnswers]);
+        const distractors = shuffledOthers.slice(0, 3);
+
+        let fIdx = 0;
+        while (distractors.length < 3) {
+          const candidate = fallbackPool[fIdx % fallbackPool.length];
+          if (candidate !== item.answer && !distractors.includes(candidate)) {
+            distractors.push(candidate);
+          }
+          fIdx++;
+        }
+
+        return {
+          id: crypto.randomUUID(),
+          question: item.question,
+          imageUrl: item.imageUrl || null,
+          correctAnswer: item.answer,
+          distractors
+        };
+      });
+    }
+
+    // Simpan Deck ke Supabase atau LocalStorage
+    async function saveNewDeck(title, cards) {
+      if (supabaseClient) {
+        try {
+          const { data: deckRow, error: deckErr } = await supabaseClient
+            .from('decks')
+            .insert([{ title }])
+            .select()
+            .single();
+
+          if (deckErr) throw deckErr;
+
+          const cardRows = cards.map(c => ({
+            deck_id: deckRow.id,
+            question: c.question,
+            image_url: c.imageUrl,
+            correct_answer: c.correctAnswer,
+            distractors: c.distractors
+          }));
+
+          const { error: cardErr } = await supabaseClient.from('cards').insert(cardRows);
+          if (cardErr) throw cardErr;
+
+          await loadAllData();
+          return;
+        } catch (err) {
+          console.warn("Gagal simpan ke Supabase, fallback ke local:", err);
+        }
+      }
+
+      decks.unshift({
+        id: crypto.randomUUID(),
+        title,
+        createdAt: new Date().toISOString(),
+        cards
+      });
+      saveLocalFallback();
+    }
+
+    // =========================================================================
+    // RENDER DECK LIBRARY & MENU TITIK TIGA (⋮)
+    // =========================================================================
+    function renderDeckLibrary() {
+      const grid = document.getElementById('deckGrid');
+      if (!decks.length) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center">
+            <p class="text-sm font-semibold text-slate-300">Belum ada deck tersimpan</p>
+            <p class="text-xs text-slate-500 mt-1">Upload file .apkg, .pdf, .png, atau .jpg di atas untuk mulai membuat kuis.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = decks.map(deck => {
+        const deckLogs = studyLogs.filter(l => l.deckId === deck.id);
+        const lastLog = deckLogs.length ? deckLogs[deckLogs.length - 1] : null;
+        const badgeText = lastLog ? `Terakhir: ${lastLog.percentage}%` : 'Belum dilatih';
+
+        return `
+          <div class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 flex flex-col justify-between gap-4 relative transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="pr-2">
+                <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/20 mb-2">
+                  ${deck.cards.length} Kartu
+                </span>
+                <h4 class="font-bold text-sm sm:text-base text-white line-clamp-2">${escapeHtml(deck.title)}</h4>
+              </div>
+
+              <!-- Tombol Menu Titik Tiga (⋮) -->
+              <div class="relative">
+                <button onclick="toggleDeckMenu(event, '${deck.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Opsi Deck">
+                  ⋮
+                </button>
+                <div id="menu-${deck.id}" class="hidden absolute right-0 mt-1 w-44 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl py-1.5 z-20 text-xs">
+                  <button onclick="viewDeckStatistics('${deck.id}')" class="w-full text-left px-3.5 py-2 hover:bg-slate-700 text-slate-200 flex items-center gap-2">
+                    📈 Lihat Statistik Nilai
+                  </button>
+                  <button onclick="exportDeckToAnkiTxt('${deck.id}')" class="w-full text-left px-3.5 py-2 hover:bg-slate-700 text-slate-200 flex items-center gap-2">
+                    📥 Export ke Anki (.txt)
+                  </button>
+                  <div class="my-1 border-t border-slate-700"></div>
+                  <button onclick="deleteDeckById('${deck.id}')" class="w-full text-left px-3.5 py-2 hover:bg-rose-500/20 text-rose-400 font-semibold flex items-center gap-2">
+                    🗑️ Hapus Deck
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
+              <span class="text-[11px] text-slate-400">${badgeText}</span>
+              <button onclick="startDeckQuiz('${deck.id}')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-md shadow-indigo-600/20">
+                Mulai Kuis →
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleDeckMenu(event, deckId) {
+      event.stopPropagation();
+      document.querySelectorAll('[id^="menu-"]').forEach(el => {
+        if (el.id !== `menu-${deckId}`) el.classList.add('hidden');
+      });
+      document.getElementById(`menu-${deckId}`).classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', () => {
+      document.querySelectorAll('[id^="menu-"]').forEach(el => el.classList.add('hidden'));
+    });
+
+    async function deleteDeckById(deckId) {
+      if (!confirm("Yakin ingin menghapus deck ini beserta seluruh riwayat nilainya?")) return;
+
+      if (supabaseClient) {
+        try {
+          await supabaseClient.from('decks').delete().eq('id', deckId);
+        } catch (err) {
+          console.error("Gagal hapus di Supabase:", err);
+        }
+      }
+
+      decks = decks.filter(d => d.id !== deckId);
+      studyLogs = studyLogs.filter(l => l.deckId !== deckId);
+      saveLocalFallback();
+      renderDeckLibrary();
+    }
+
+    function exportDeckToAnkiTxt(deckId) {
+      const deck = decks.find(d => d.id === deckId);
+      if (!deck) return;
+
+      const lines = deck.cards.map(c => {
+        const opts = shuffleArray([c.correctAnswer, ...c.distractors]);
+        const ansMask = opts.map(o => (o === c.correctAnswer ? "1" : "0")).join(" ");
+        return `${c.question}\t${opts[0]}\t${opts[1]}\t${opts[2]}\t${opts[3]}\t${ansMask}`;
+      });
+
+      const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${deck.title}_MC_Anki.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // LOGIKA KUIS & AUTO-SHUFFLE
+    // =========================================================================
+    function toggleGlobalAutoShuffle() {
+      autoShuffleEnabled = !autoShuffleEnabled;
+      const btn = document.getElementById('btnAutoShuffleToggle');
+      const label = document.getElementById('autoShuffleLabel');
+      if (autoShuffleEnabled) {
+        btn.className = "flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition";
+        label.textContent = "AKTIF";
+      } else {
+        btn.className = "flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700 transition";
+        label.textContent = "NONAKTIF";
+      }
+    }
+
+    function startDeckQuiz(deckId) {
+      const deck = decks.find(d => d.id === deckId);
+      if (!deck || !deck.cards.length) return;
+
+      currentQuizDeckId = deck.id;
+      currentCardIndex = 0;
+      currentQuizScore = 0;
+
+      // Acak urutan soal dan urutan opsi A, B, C, D jika Auto-Shuffle aktif
+      const baseCards = autoShuffleEnabled ? shuffleArray([...deck.cards]) : [...deck.cards];
+      currentQuizCards = baseCards.map(card => {
+        const rawOptions = [card.correctAnswer, ...card.distractors];
+        const finalOptions = autoShuffleEnabled ? shuffleArray(rawOptions) : rawOptions;
+        return {
+          ...card,
+          shuffledOptions: finalOptions
+        };
+      });
+
+      document.getElementById('quizDeckTitle').textContent = deck.title;
+      document.getElementById('quizCardContainer').classList.remove('hidden');
+      document.getElementById('quizResultContainer').classList.add('hidden');
+
+      showOnlySection('view-quiz');
+      renderCurrentQuizCard();
+    }
+
+    function reshuffleCurrentQuiz() {
+      if (currentQuizDeckId) startDeckQuiz(currentQuizDeckId);
+    }
+
+    function exitQuizToLibrary() {
+      switchTab('library');
+    }
+
+    function renderCurrentQuizCard() {
+      const card = currentQuizCards[currentCardIndex];
+      const total = currentQuizCards.length;
+
+      document.getElementById('quizProgressText').textContent = `Soal ${currentCardIndex + 1} dari ${total}`;
+      document.getElementById('quizProgressBar').style.width = `${((currentCardIndex + 1) / total) * 100}%`;
+      document.getElementById('quizQuestionText').textContent = card.question;
+
+      const imgWrapper = document.getElementById('quizImageWrapper');
+      const imgEl = document.getElementById('quizImage');
+      if (card.imageUrl) {
+        imgEl.src = card.imageUrl;
+        imgWrapper.classList.remove('hidden');
+      } else {
+        imgWrapper.classList.add('hidden');
+      }
+
+      document.getElementById('quizFeedbackBox').classList.add('hidden');
+
+      const letters = ['A', 'B', 'C', 'D'];
+      const optionsContainer = document.getElementById('quizOptionsContainer');
+      optionsContainer.innerHTML = card.shuffledOptions.map((optText, idx) => `
+        <button onclick="selectQuizOption(${idx})" id="opt-btn-${idx}"
+                class="w-full text-left p-3.5 sm:p-4 rounded-xl bg-slate-950 hover:bg-slate-800/90 border border-slate-800 transition flex items-start gap-3 group">
+          <span class="w-7 h-7 rounded-lg bg-slate-800 group-hover:bg-indigo-600 text-xs font-bold flex items-center justify-center shrink-0 transition">
+            ${letters[idx]}
+          </span>
+          <span class="text-xs sm:text-sm text-slate-200 pt-1 leading-snug">${escapeHtml(optText)}</span>
+        </button>
+      `).join('');
+    }
+
+    function selectQuizOption(selectedIdx) {
+      const card = currentQuizCards[currentCardIndex];
+      const chosenText = card.shuffledOptions[selectedIdx];
+      const isCorrect = chosenText === card.correctAnswer;
+
+      if (isCorrect) currentQuizScore++;
+
+      // Kunci semua tombol & warnai jawaban benar/salah
+      card.shuffledOptions.forEach((optText, idx) => {
+        const btn = document.getElementById(`opt-btn-${idx}`);
+        btn.disabled = true;
+        if (optText === card.correctAnswer) {
+          btn.className = "w-full text-left p-3.5 sm:p-4 rounded-xl bg-emerald-500/15 border border-emerald-500 text-emerald-200 flex items-start gap-3";
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.className = "w-full text-left p-3.5 sm:p-4 rounded-xl bg-rose-500/15 border border-rose-500 text-rose-200 flex items-start gap-3";
+        } else {
+          btn.className = "w-full text-left p-3.5 sm:p-4 rounded-xl bg-slate-950/50 border border-slate-800/60 opacity-50 flex items-start gap-3";
+        }
+      });
+
+      const feedbackBox = document.getElementById('quizFeedbackBox');
+      const feedbackText = document.getElementById('quizFeedbackText');
+      const nextBtn = document.getElementById('btnNextQuestion');
+
+      feedbackBox.classList.remove('hidden');
+      if (isCorrect) {
+        feedbackText.textContent = "✅ Jawaban Benar!";
+        feedbackText.className = "text-xs sm:text-sm font-bold text-emerald-400";
+      } else {
+        feedbackText.textContent = "❌ Kurang tepat.";
+        feedbackText.className = "text-xs sm:text-sm font-bold text-rose-400";
+      }
+
+      nextBtn.textContent = currentCardIndex + 1 >= currentQuizCards.length ? "Lihat Hasil Akhir →" : "Soal Berikutnya →";
+    }
+
+    async function advanceQuizCard() {
+      if (currentCardIndex + 1 < currentQuizCards.length) {
+        currentCardIndex++;
+        renderCurrentQuizCard();
+      } else {
+        await finishAndRecordQuiz();
+      }
+    }
+
+    async function finishAndRecordQuiz() {
+      const total = currentQuizCards.length;
+      const percentage = Math.round((currentQuizScore / total) * 100);
+      const nowIso = new Date().toISOString();
+
+      if (supabaseClient) {
+        try {
+          await supabaseClient.from('study_logs').insert([{
+            deck_id: currentQuizDeckId,
+            score: currentQuizScore,
+            total_cards: total,
+            percentage,
+            studied_at: nowIso
+          }]);
+          await loadAllData();
+        } catch (err) {
+          console.warn("Gagal simpan log ke Supabase:", err);
+        }
+      } else {
+        studyLogs.push({
+          id: crypto.randomUUID(),
+          deckId: currentQuizDeckId,
+          score: currentQuizScore,
+          totalCards: total,
+          percentage,
+          studiedAt: nowIso
+        });
+        saveLocalFallback();
+      }
+
+      document.getElementById('quizCardContainer').classList.add('hidden');
+      document.getElementById('quizResultContainer').classList.remove('hidden');
+      document.getElementById('resCorrect').textContent = currentQuizScore;
+      document.getElementById('resTotal').textContent = total;
+      document.getElementById('resPercentage').textContent = `${percentage}%`;
+    }
+
+    // =========================================================================
+    // STATISTIK NILAI PER DECK (2 TAHAP: KOTAK LIST DECK -> GRAFIK DETAIL)
+    // =========================================================================
+    function renderStatsDeckList() {
+      document.getElementById('statsDeckSelectorPanel').classList.remove('hidden');
+      document.getElementById('statsDetailPanel').classList.add('hidden');
+
+      const container = document.getElementById('statsDeckListContainer');
+      if (!decks.length) {
+        container.innerHTML = `<p class="text-xs sm:text-sm text-slate-400 py-4 text-center">Belum ada deck yang tersedia. Silakan upload file terlebih dahulu di Deck Library.</p>`;
+        return;
+      }
+
+      container.innerHTML = decks.map(deck => {
+        const logs = studyLogs.filter(l => l.deckId === deck.id);
+        const avg = logs.length
+          ? Math.round(logs.reduce((sum, item) => sum + item.percentage, 0) / logs.length)
+          : null;
+
+        return `
+          <div onclick="viewDeckStatistics('${deck.id}')"
+               class="flex items-center justify-between gap-4 p-4 rounded-xl bg-slate-950 hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/50 cursor-pointer transition group">
+            <div class="min-w-0">
+              <h4 class="font-bold text-sm sm:text-base text-white truncate group-hover:text-indigo-300 transition">
+                ${escapeHtml(deck.title)}
+              </h4>
+              <p class="text-xs text-slate-400 mt-0.5">
+                ${deck.cards.length} soal • ${logs.length} kali latihan ${avg !== null ? `• Rata-rata: ${avg}%` : ''}
+              </p>
+            </div>
+            <span class="shrink-0 text-xs font-bold text-indigo-400 bg-indigo-500/10 px-3 py-1.5 rounded-lg border border-indigo-500/20">
+              Lihat Grafik →
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function backToStatsDeckList() {
+      renderStatsDeckList();
+    }
+
+    function viewDeckStatistics(deckId) {
+      const deck = decks.find(d => d.id === deckId);
+      if (!deck) return;
+
+      showOnlySection('view-stats');
+      updateNavHighlight('stats');
+
+      document.getElementById('statsDeckSelectorPanel').classList.add('hidden');
+      document.getElementById('statsDetailPanel').classList.remove('hidden');
+      document.getElementById('statsDetailTitle').textContent = deck.title;
+
+      const logs = studyLogs
+        .filter(l => l.deckId === deckId)
+        .sort((a, b) => new Date(a.studiedAt) - new Date(b.studiedAt));
+
+      const totalSessions = logs.length;
+      const avgScore = totalSessions
+        ? Math.round(logs.reduce((s, l) => s + l.percentage, 0) / totalSessions)
+        : 0;
+      const bestScore = totalSessions
+        ? Math.max(...logs.map(l => l.percentage))
+        : 0;
+
+      document.getElementById('statTotalSessions').textContent = totalSessions;
+      document.getElementById('statAvgScore').textContent = `${avgScore}%`;
+      document.getElementById('statBestScore').textContent = `${bestScore}%`;
+
+      // Render Tabel Riwayat
+      const tbody = document.getElementById('statsHistoryTableBody');
+      if (!logs.length) {
+        tbody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-slate-500">Belum ada riwayat latihan untuk deck ini.</td></tr>`;
+      } else {
+        tbody.innerHTML = [...logs].reverse().map(l => `
+          <tr>
+            <td class="py-3 px-4 text-slate-300">${formatDateTime(l.studiedAt)}</td>
+            <td class="py-3 px-4 text-slate-300">${l.score} / ${l.totalCards}</td>
+            <td class="py-3 px-4 font-bold ${l.percentage >= 75 ? 'text-emerald-400' : 'text-indigo-400'}">${l.percentage}%</td>
+          </tr>
+        `).join('');
+      }
+
+      // Render Chart.js
+      const ctx = document.getElementById('scoreProgressChart').getContext('2d');
+      if (scoreChartInstance) scoreChartInstance.destroy();
+
+      scoreChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: logs.map(l => formatDateTime(l.studiedAt)),
+          datasets: [{
+            label: 'Nilai (%)',
+            data: logs.map(l => l.percentage),
+            borderColor: '#6366f1',
+            backgroundColor: 'rgba(99, 102, 241, 0.15)',
+            borderWidth: 3,
+            pointBackgroundColor: '#818cf8',
+            pointRadius: 5,
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              min: 0,
+              max: 100,
+              ticks: { color: '#94a3b8', callback: v => v + '%' },
+              grid: { color: 'rgba(148, 163, 184, 0.1)' }
+            },
+            x: {
+              ticks: { color: '#94a3b8', maxRotation: 30, minRotation: 0 },
+              grid: { display: false }
+            }
+          },
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // NAVIGASI & UTILITAS
+    // =========================================================================
+    function switchTab(tabName) {
+      updateNavHighlight(tabName);
+      if (tabName === 'library') {
+        showOnlySection('view-library');
+        renderDeckLibrary();
+      } else if (tabName === 'stats') {
+        showOnlySection('view-stats');
+        renderStatsDeckList();
+      }
+    }
+
+    function showOnlySection(sectionId) {
+      ['view-library', 'view-quiz', 'view-stats'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== sectionId);
+      });
+    }
+
+    function updateNavHighlight(activeTab) {
+      const libBtn = document.getElementById('nav-library');
+      const statBtn = document.getElementById('nav-stats');
+      if (activeTab === 'library') {
+        libBtn.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition";
+        statBtn.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition";
+      } else {
+        statBtn.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition";
+        libBtn.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition";
+      }
+    }
+
+    function shuffleArray(arr) {
       for (let i = arr.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -810,797 +1078,9 @@
       return arr;
     }
 
-    function stripHtmlToText(html) {
-      const tmp = document.createElement('div');
-      tmp.innerHTML = html;
-      return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
-    }
-
-    function extractFirstImageSrc(html) {
-      const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
-      return match ? match[1] : null;
-    }
-
-    function generateSmartDistractors(targetCard, allCards) {
-      const correctNorm = targetCard.correct_answer.trim().toLowerCase();
-      // Pool of unique answers from other cards in the same deck
-      const pool = Array.from(
-        new Set(
-          allCards
-            .map(c => c.correct_answer.trim())
-            .filter(ans => ans && ans.toLowerCase() !== correctNorm)
-        )
-      );
-
-      const shuffledPool = shuffleArray(pool);
-      const selected = shuffledPool.slice(0, 3);
-
-      // Fallback contextual distractors if deck has fewer than 4 unique answers
-      const fallbacks = ['None of the above', 'All of the above', 'Not applicable', 'Default configuration', 'Disabled by default'];
-      for (const fb of fallbacks) {
-        if (selected.length >= 3) break;
-        if (fb.toLowerCase() !== correctNorm && !selected.some(s => s.toLowerCase() === fb.toLowerCase())) {
-          selected.push(fb);
-        }
-      }
-      return selected.slice(0, 3);
-    }
-
-    async function handleApkgFileUpload(file) {
-      if (!file) return;
-      const idleEl = document.getElementById('uploadIdleState');
-      const loadEl = document.getElementById('uploadLoadingState');
-      const statusLabel = document.getElementById('uploadStatusLabel');
-      const progressFill = document.getElementById('uploadProgressFill');
-
-      idleEl.classList.add('hidden');
-      loadEl.classList.remove('hidden');
-      statusLabel.textContent = 'Membuka arsip .apkg...';
-      progressFill.style.width = '20%';
-
-      try {
-        const arrayBuffer = await file.arrayBuffer();
-        const zip = await JSZip.loadAsync(arrayBuffer);
-
-        progressFill.style.width = '40%';
-        statusLabel.textContent = 'Membaca database kartu SQLite...';
-
-        // Locate collection.anki21 or collection.anki2
-        const dbFile = zip.file('collection.anki21') || zip.file('collection.anki2');
-        if (!dbFile) {
-          throw new Error('Database collection.anki2 tidak ditemukan dalam file .apkg.');
-        }
-
-        // Extract media mapping JSON if present
-        let mediaMap = {};
-        const mediaJsonFile = zip.file('media');
-        if (mediaJsonFile) {
-          try {
-            const mediaRaw = await mediaJsonFile.async('string');
-            mediaMap = JSON.parse(mediaRaw);
-          } catch (_) {
-            mediaMap = {};
-          }
-        }
-        // Reverse map: filename -> numeric key in zip
-        const filenameToZipKey = {};
-        Object.entries(mediaMap).forEach(([zipKey, origName]) => {
-          filenameToZipKey[origName] = zipKey;
-        });
-
-        // Initialize sql.js
-        const SQL = await initSqlJs({
-          locateFile: filename => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${filename}`
-        });
-        const dbBytes = await dbFile.async('uint8array');
-        const db = new SQL.Database(dbBytes);
-
-        // Read notes (flds separated by \x1f)
-        const res = db.exec('SELECT id, flds FROM notes');
-        if (!res || res.length === 0 || !res[0].values.length) {
-          throw new Error('Tidak ada kartu ditemukan di dalam deck ini.');
-        }
-
-        progressFill.style.width = '65%';
-        statusLabel.textContent = 'Mengekstrak gambar & menyusun soal...';
-
-        const rawNotes = res[0].values;
-        const parsedCards = [];
-        const deckId = crypto.randomUUID ? crypto.randomUUID() : `deck-${Date.now()}`;
-        const cleanTitle = file.name.replace(/\.(apkg|zip)$/i, '').trim() || 'Imported Anki Deck';
-
-        for (let i = 0; i < rawNotes.length; i++) {
-          const [, fldsStr] = rawNotes[i];
-          const fields = String(fldsStr).split('\x1f');
-          const frontHtml = fields[0] || '';
-          const backHtml = fields[1] || '';
-
-          const questionText = stripHtmlToText(frontHtml) || 'Identifikasi gambar berikut:';
-          const correctText = stripHtmlToText(backHtml);
-          if (!correctText) continue;
-
-          // Extract embedded image if available
-          let imageUrl = null;
-          const imgFilename = extractFirstImageSrc(frontHtml) || extractFirstImageSrc(backHtml);
-          if (imgFilename && filenameToZipKey[imgFilename]) {
-            const mediaZipEntry = zip.file(filenameToZipKey[imgFilename]);
-            if (mediaZipEntry) {
-              const ext = imgFilename.split('.').pop().toLowerCase();
-              const mime = ext === 'png' ? 'image/png' : ext === 'svg' ? 'image/svg+xml' : ext === 'gif' ? 'image/gif' : 'image/jpeg';
-              const b64 = await mediaZipEntry.async('base64');
-              imageUrl = `data:${mime};base64,${b64}`;
-
-              // Upload media to Supabase Storage if connected
-              if (supabaseClient) {
-                try {
-                  const blob = await mediaZipEntry.async('blob');
-                  const storagePath = `${deckId}/${Date.now()}_${imgFilename}`;
-                  const { error: upErr } = await supabaseClient.storage
-                    .from('anki-media')
-                    .upload(storagePath, blob, { contentType: mime, upsert: true });
-                  if (!upErr) {
-                    const { data: pubData } = supabaseClient.storage.from('anki-media').getPublicUrl(storagePath);
-                    if (pubData && pubData.publicUrl) imageUrl = pubData.publicUrl;
-                  }
-                } catch (_) {
-                  // Keep base64 fallback if bucket policy blocks upload
-                }
-              }
-            }
-          }
-
-          parsedCards.push({
-            id: crypto.randomUUID ? crypto.randomUUID() : `card-${Date.now()}-${i}`,
-            question: questionText,
-            image_url: imageUrl,
-            correct_answer: correctText,
-            distractors: []
-          });
-        }
-
-        if (parsedCards.length === 0) {
-          throw new Error('Kartu tidak memiliki isi pertanyaan/jawaban yang valid.');
-        }
-
-        progressFill.style.width = '85%';
-        statusLabel.textContent = 'Membuat opsi pilihan ganda (A, B, C, D)...';
-
-        parsedCards.forEach(c => {
-          c.distractors = generateSmartDistractors(c, parsedCards);
-        });
-
-        const newDeck = {
-          id: deckId,
-          title: cleanTitle,
-          created_at: new Date().toISOString(),
-          cards: parsedCards
-        };
-
-        // Save to IndexedDB
-        await idbPut('decks', newDeck);
-
-        // Save to Supabase if connected
-        if (supabaseClient) {
-          const { error: dErr } = await supabaseClient.from('decks').insert({
-            id: newDeck.id,
-            title: newDeck.title,
-            created_at: newDeck.created_at
-          });
-          if (!dErr) {
-            const cardRows = newDeck.cards.map(c => ({
-              id: c.id,
-              deck_id: newDeck.id,
-              question: c.question,
-              image_url: c.image_url,
-              correct_answer: c.correct_answer,
-              distractors: c.distractors
-            }));
-            await supabaseClient.from('cards').insert(cardRows);
-          }
-        }
-
-        progressFill.style.width = '100%';
-        showToast(`Berhasil mengimpor "${cleanTitle}" (${parsedCards.length} kartu)!`, 'success');
-        await loadAllData();
-      } catch (err) {
-        console.error('APKG Parse Error:', err);
-        showToast(err.message || 'Gagal memproses file .apkg.', 'error');
-      } finally {
-        idleEl.classList.remove('hidden');
-        loadEl.classList.add('hidden');
-        progressFill.style.width = '20%';
-        document.getElementById('apkgFileInput').value = '';
-      }
-    }
-
-    // Bind Dropzone & File Input Events
-    const dropZoneEl = document.getElementById('dropZone');
-    const apkgInputEl = document.getElementById('apkgFileInput');
-
-    dropZoneEl.addEventListener('click', () => apkgInputEl.click());
-    apkgInputEl.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) {
-        handleApkgFileUpload(e.target.files[0]);
-      }
-    });
-    dropZoneEl.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropZoneEl.classList.add('border-blue-500', 'bg-blue-500/10');
-    });
-    dropZoneEl.addEventListener('dragleave', () => {
-      dropZoneEl.classList.remove('border-blue-500', 'bg-blue-500/10');
-    });
-    dropZoneEl.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropZoneEl.classList.remove('border-blue-500', 'bg-blue-500/10');
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        handleApkgFileUpload(e.dataTransfer.files[0]);
-      }
-    });
-
-    function toggleGlobalAutoShuffle() {
-      globalAutoShuffle = !globalAutoShuffle;
-      const btn = document.getElementById('globalAutoShuffleBtn');
-      if (globalAutoShuffle) {
-        btn.textContent = 'ON';
-        btn.className = 'px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition';
-        showToast('Auto-Shuffle soal & opsi ABCD diaktifkan.', 'info');
-      } else {
-        btn.textContent = 'OFF';
-        btn.className = 'px-2.5 py-0.5 rounded-md text-xs font-bold bg-zinc-800 text-zinc-400 border border-zinc-700 transition';
-        showToast('Auto-Shuffle dimatikan (urutan asli).', 'info');
-      }
-    }
-
-    // ------------------------------------------------------------
-    // 7. INTERACTIVE QUIZ PLAYER & SCORE LOGGER
-    // ------------------------------------------------------------
-    function buildPreparedQuestions(cards) {
-      const baseList = globalAutoShuffle ? shuffleArray(cards) : [...cards];
-      return baseList.map(c => {
-        const rawOpts = [
-          { text: c.correct_answer, isCorrect: true },
-          ...(c.distractors || []).slice(0, 3).map(d => ({ text: d, isCorrect: false }))
-        ];
-        const finalOpts = globalAutoShuffle ? shuffleArray(rawOpts) : rawOpts;
-        return {
-          question: c.question,
-          image_url: c.image_url || null,
-          options: finalOpts
-        };
-      });
-    }
-
-    function startDeckQuiz(deckId) {
-      const deck = appDecks.find(d => d.id === deckId);
-      if (!deck || !deck.cards || deck.cards.length === 0) {
-        showToast('Deck ini belum memiliki kartu untuk dipelajari.', 'error');
-        return;
-      }
-
-      currentQuiz = {
-        deck,
-        questions: buildPreparedQuestions(deck.cards),
-        index: 0,
-        answered: false,
-        correctCount: 0,
-        answeredCount: 0
-      };
-
-      document.getElementById('viewLibrary').classList.add('hidden');
-      document.getElementById('viewStats').classList.add('hidden');
-      document.getElementById('viewQuiz').classList.remove('hidden');
-
-      document.getElementById('quizResultBox').classList.add('hidden');
-      document.getElementById('quizCardBox').classList.remove('hidden');
-
-      document.getElementById('quizDeckTitle').textContent = deck.title;
-      const shufflePill = document.getElementById('quizShufflePill');
-      if (globalAutoShuffle) {
-        shufflePill.textContent = 'Auto-Shuffled';
-        shufflePill.className = 'text-[10px] font-semibold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
-      } else {
-        shufflePill.textContent = 'Sequential Order';
-        shufflePill.className = 'text-[10px] font-semibold px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 border border-zinc-700';
-      }
-
-      renderQuizQuestion();
-    }
-
-    function reshuffleCurrentQuiz() {
-      if (!currentQuiz.deck) return;
-      currentQuiz.questions = buildPreparedQuestions(currentQuiz.deck.cards);
-      currentQuiz.index = 0;
-      currentQuiz.answered = false;
-      currentQuiz.correctCount = 0;
-      currentQuiz.answeredCount = 0;
-
-      document.getElementById('quizResultBox').classList.add('hidden');
-      document.getElementById('quizCardBox').classList.remove('hidden');
-      renderQuizQuestion();
-      showToast('Soal & posisi opsi ABCD berhasil diacak ulang!', 'info');
-    }
-
-    function exitQuizToLibrary() {
-      switchTab('library');
-    }
-
-    function renderQuizQuestion() {
-      const qObj = currentQuiz.questions[currentQuiz.index];
-      const total = currentQuiz.questions.length;
-      currentQuiz.answered = false;
-
-      document.getElementById('quizProgressLabel').textContent = `Card ${currentQuiz.index + 1} / ${total}`;
-      const pctBar = ((currentQuiz.index) / total) * 100;
-      document.getElementById('quizProgressBar').style.width = `${Math.max(pctBar, 4)}%`;
-
-      const liveAcc = currentQuiz.answeredCount === 0
-        ? 0
-        : Math.round((currentQuiz.correctCount / currentQuiz.answeredCount) * 100);
-      document.getElementById('quizLiveScore').textContent = `${liveAcc}%`;
-
-      // Media image
-      const mediaWrap = document.getElementById('quizMediaWrapper');
-      const mediaImg = document.getElementById('quizMediaImg');
-      if (qObj.image_url) {
-        mediaImg.src = qObj.image_url;
-        mediaWrap.classList.remove('hidden');
-      } else {
-        mediaWrap.classList.add('hidden');
-        mediaImg.src = '';
-      }
-
-      // Question prompt with highlighted [...]
-      const formattedQ = qObj.question.replace(
-        /\[\.\.\.\]/g,
-        '<span class="inline-block px-2 py-0.5 mx-0.5 rounded bg-blue-500/15 border border-blue-400/40 text-blue-300 font-mono text-base">...</span>'
-      );
-      document.getElementById('quizQuestionText').innerHTML = formattedQ;
-
-      // Reset Feedback & Next button
-      document.getElementById('quizFeedbackBanner').classList.add('hidden');
-      const nextBtn = document.getElementById('quizNextBtn');
-      nextBtn.disabled = true;
-      nextBtn.className = 'w-full sm:w-auto ml-auto px-6 py-3 rounded-xl font-semibold text-sm bg-studio-surface text-zinc-500 cursor-not-allowed transition flex items-center justify-center gap-2';
-      document.getElementById('quizNextBtnLabel').textContent = 'Pilih Jawaban';
-
-      // Render 4 Options
-      const letters = ['A', 'B', 'C', 'D'];
-      const optGrid = document.getElementById('quizOptionsGrid');
-      optGrid.innerHTML = '';
-
-      qObj.options.forEach((opt, idx) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'group w-full text-left p-4 rounded-xl bg-studio-surface/80 hover:bg-zinc-700/70 border border-studio-border hover:border-blue-500/50 flex items-center gap-3.5 transition focus:outline-none';
-        btn.innerHTML = `
-          <span class="opt-letter w-8 h-8 rounded-lg bg-studio-bg group-hover:bg-blue-600/20 border border-studio-border group-hover:border-blue-400/50 text-zinc-300 group-hover:text-blue-300 font-mono text-xs font-bold flex items-center justify-center shrink-0 transition">
-            ${letters[idx]}
-          </span>
-          <span class="text-sm sm:text-base font-medium text-zinc-100 leading-snug">${opt.text}</span>
-        `;
-        btn.addEventListener('click', () => selectQuizOption(idx));
-        optGrid.appendChild(btn);
-      });
-    }
-
-    function selectQuizOption(selectedIdx) {
-      if (currentQuiz.answered) return;
-      currentQuiz.answered = true;
-      currentQuiz.answeredCount++;
-
-      const qObj = currentQuiz.questions[currentQuiz.index];
-      const chosen = qObj.options[selectedIdx];
-      const isCorrect = Boolean(chosen && chosen.isCorrect);
-      if (isCorrect) currentQuiz.correctCount++;
-
-      const letters = ['A', 'B', 'C', 'D'];
-      const correctIdx = qObj.options.findIndex(o => o.isCorrect);
-
-      const buttons = document.getElementById('quizOptionsGrid').querySelectorAll('button');
-      buttons.forEach((btn, idx) => {
-        btn.disabled = true;
-        const badge = btn.querySelector('.opt-letter');
-        if (idx === correctIdx) {
-          btn.className = 'w-full text-left p-4 rounded-xl bg-emerald-500/15 border-2 border-emerald-500 flex items-center gap-3.5';
-          badge.className = 'opt-letter w-8 h-8 rounded-lg bg-emerald-500 text-zinc-950 font-mono text-xs font-bold flex items-center justify-center shrink-0';
-        } else if (idx === selectedIdx && !isCorrect) {
-          btn.className = 'w-full text-left p-4 rounded-xl bg-rose-500/15 border-2 border-rose-500 flex items-center gap-3.5';
-          badge.className = 'opt-letter w-8 h-8 rounded-lg bg-rose-500 text-white font-mono text-xs font-bold flex items-center justify-center shrink-0';
-        } else {
-          btn.className = 'w-full text-left p-4 rounded-xl bg-studio-bg/50 border border-studio-border/60 opacity-45 flex items-center gap-3.5';
-        }
-      });
-
-      const banner = document.getElementById('quizFeedbackBanner');
-      const iconEl = document.getElementById('quizFeedbackIcon');
-      const titleEl = document.getElementById('quizFeedbackTitle');
-      const subEl = document.getElementById('quizFeedbackSub');
-
-      banner.classList.remove('hidden');
-      if (isCorrect) {
-        banner.className = 'mt-6 p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-sm';
-        iconEl.innerHTML = `<svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
-        titleEl.textContent = 'Jawaban Benar!';
-        titleEl.className = 'font-bold text-base text-emerald-300';
-        subEl.textContent = `Opsi ${letters[correctIdx]} (${qObj.options[correctIdx].text}) tepat.`;
-      } else {
-        banner.className = 'mt-6 p-4 rounded-xl border border-rose-500/40 bg-rose-500/10 text-sm';
-        iconEl.innerHTML = `<svg class="w-5 h-5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
-        titleEl.textContent = 'Kurang Tepat!';
-        titleEl.className = 'font-bold text-base text-rose-300';
-        subEl.textContent = `Jawaban yang benar adalah ${letters[correctIdx]}. ${qObj.options[correctIdx].text}`;
-      }
-
-      const liveAcc = Math.round((currentQuiz.correctCount / currentQuiz.answeredCount) * 100);
-      document.getElementById('quizLiveScore').textContent = `${liveAcc}%`;
-
-      const nextBtn = document.getElementById('quizNextBtn');
-      nextBtn.disabled = false;
-      nextBtn.className = 'w-full sm:w-auto ml-auto px-6 py-3 rounded-xl font-semibold text-sm bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/25 cursor-pointer transition flex items-center justify-center gap-2';
-      document.getElementById('quizNextBtnLabel').textContent =
-        currentQuiz.index === currentQuiz.questions.length - 1 ? 'Selesai & Simpan Nilai' : 'Kartu Berikutnya';
-    }
-
-    async function advanceQuizCard() {
-      if (!currentQuiz.answered) return;
-
-      if (currentQuiz.index < currentQuiz.questions.length - 1) {
-        currentQuiz.index++;
-        renderQuizQuestion();
-      } else {
-        await finishAndRecordQuiz();
-      }
-    }
-
-    async function finishAndRecordQuiz() {
-      const total = currentQuiz.questions.length;
-      const correct = currentQuiz.correctCount;
-      const wrong = total - correct;
-      const percentage = total === 0 ? 0 : Number(((correct / total) * 100).toFixed(2));
-      const nowIso = new Date().toISOString();
-
-      const newLog = {
-        id: crypto.randomUUID ? crypto.randomUUID() : `log-${Date.now()}`,
-        deck_id: currentQuiz.deck.id,
-        deck_title: currentQuiz.deck.title,
-        score: correct,
-        total_cards: total,
-        percentage,
-        studied_at: nowIso
-      };
-
-      // Save score log to IndexedDB
-      await idbPut('study_logs', newLog);
-
-      // Save score log to Supabase if connected
-      if (supabaseClient) {
-        await supabaseClient.from('study_logs').insert({
-          id: newLog.id,
-          deck_id: newLog.deck_id,
-          score: newLog.score,
-          total_cards: newLog.total_cards,
-          percentage: newLog.percentage,
-          studied_at: newLog.studied_at
-        });
-      }
-
-      appLogs.push(newLog);
-      renderDecksLibrary();
-
-      document.getElementById('quizProgressBar').style.width = '100%';
-      document.getElementById('quizCardBox').classList.add('hidden');
-      document.getElementById('quizResultBox').classList.remove('hidden');
-
-      document.getElementById('resultTimestampLabel').textContent = `Tersimpan pada: ${formatTimestampChart(nowIso)}`;
-      document.getElementById('resPercent').textContent = `${Math.round(percentage)}%`;
-      document.getElementById('resCorrect').textContent = correct;
-      document.getElementById('resWrong').textContent = wrong;
-
-      showToast('Nilai latihan berhasil disimpan ke riwayat statistik!', 'success');
-    }
-
-    // Keyboard Shortcuts during active quiz
-    document.addEventListener('keydown', (e) => {
-      if (document.getElementById('viewQuiz').classList.contains('hidden')) return;
-      if (!document.getElementById('quizResultBox').classList.contains('hidden')) return;
-
-      const key = e.key.toLowerCase();
-      if (!currentQuiz.answered) {
-        if (key === '1' || key === 'a') selectQuizOption(0);
-        else if (key === '2' || key === 'b') selectQuizOption(1);
-        else if (key === '3' || key === 'c') selectQuizOption(2);
-        else if (key === '4' || key === 'd') selectQuizOption(3);
-      } else if (key === 'enter' || key === ' ') {
-        e.preventDefault();
-        advanceQuizCard();
-      }
-    });
-
-    // ------------------------------------------------------------
-    // 8. STATISTICS & SCORE PROGRESSION CHART (2-STEP FLOW PER .APKG)
-    // ------------------------------------------------------------
-    function formatTimestampChart(isoStr) {
-      const d = new Date(isoStr);
-      const day = d.toLocaleDateString('id-ID', { day: '2-digit' });
-      const month = d.toLocaleDateString('id-ID', { month: 'short' });
-      const year = d.getFullYear();
-      const hour = String(d.getHours()).padStart(2, '0');
-      const min = String(d.getMinutes()).padStart(2, '0');
-      return `${day} ${month} ${year}, ${hour}:${min}`;
-    }
-
-    function viewDeckStatistics(deckId, event = null) {
-      if (event) event.stopPropagation();
-      openMenuDeckId = null;
-      renderDecksLibrary();
-
-      activeStatsDeckId = deckId;
-      switchTab('stats', true);
-    }
-
-    function backToStatsDeckList() {
-      activeStatsDeckId = null;
-      renderStatsDeckSelectionList();
-    }
-
-    function renderStatsDeckSelectionList() {
-      const stepSelect = document.getElementById('statsStepSelectDeck');
-      const stepDetail = document.getElementById('statsStepDeckDetail');
-      const listContainer = document.getElementById('statsDeckSelectorList');
-      const countBadge = document.getElementById('statsDeckListCount');
-
-      stepDetail.classList.add('hidden');
-      stepSelect.classList.remove('hidden');
-      countBadge.textContent = `${appDecks.length} Deck`;
-
-      if (appDecks.length === 0) {
-        listContainer.innerHTML = `
-          <div class="rounded-2xl bg-studio-bg/70 border border-dashed border-studio-border p-10 text-center space-y-2">
-            <p class="text-sm font-semibold text-zinc-300">Belum ada deck (.apkg) tersedia</p>
-            <p class="text-xs text-zinc-500">Upload file <span class="font-mono text-blue-400">.apkg</span> di tab Deck Library terlebih dahulu untuk melacak statistik nilainya.</p>
-          </div>
-        `;
-        return;
-      }
-
-      listContainer.innerHTML = appDecks.map(deck => {
-        const deckLogs = appLogs.filter(l => l.deck_id === deck.id);
-        const totalSessions = deckLogs.length;
-        const cardCount = deck.cards ? deck.cards.length : 0;
-
-        const avgScore = totalSessions === 0
-          ? null
-          : Math.round(deckLogs.reduce((acc, l) => acc + Number(l.percentage), 0) / totalSessions);
-
-        const lastScore = totalSessions === 0
-          ? null
-          : Math.round(Number(deckLogs[deckLogs.length - 1].percentage));
-
-        const scoreBadgeClass = avgScore === null
-          ? 'bg-zinc-800 text-zinc-400 border-zinc-700'
-          : avgScore >= 75
-          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-          : avgScore >= 50
-          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-          : 'bg-rose-500/15 text-rose-400 border-rose-500/30';
-
-        return `
-          <div onclick="openDeckStatsDetail('${deck.id}')"
-            class="group cursor-pointer rounded-2xl bg-studio-bg/85 hover:bg-studio-surface border border-studio-border hover:border-blue-500/50 p-4 sm:p-5 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-            <div class="flex items-start sm:items-center gap-3.5 min-w-0">
-              <div class="w-10 h-10 rounded-xl bg-blue-500/10 group-hover:bg-blue-500/20 border border-blue-500/25 text-blue-400 flex items-center justify-center shrink-0 transition">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                </svg>
-              </div>
-              <div class="min-w-0">
-                <h3 class="text-sm sm:text-base font-bold text-white group-hover:text-blue-300 transition truncate">
-                  ${deck.title}
-                </h3>
-                <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-zinc-400">
-                  <span class="font-mono text-zinc-300">${cardCount} Soal</span>
-                  <span>•</span>
-                  <span class="font-mono">${totalSessions} Sesi Latihan</span>
-                  ${lastScore !== null ? `<span>•</span><span>Terakhir: <strong class="text-zinc-200 font-mono">${lastScore}%</strong></span>` : ''}
-                </div>
-              </div>
-            </div>
-
-            <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-studio-border/60 shrink-0">
-              <span class="px-2.5 py-1 rounded-lg border font-mono text-xs font-bold ${scoreBadgeClass}">
-                ${avgScore !== null ? `Rata-rata: ${avgScore}%` : 'Belum Ada Nilai'}
-              </span>
-              <span class="px-3 py-1.5 rounded-xl bg-blue-600/15 group-hover:bg-blue-600 text-blue-400 group-hover:text-white border border-blue-500/30 group-hover:border-blue-500 text-xs font-semibold transition flex items-center gap-1">
-                <span>Lihat Grafik</span>
-                <span>→</span>
-              </span>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function openDeckStatsDetail(deckId) {
-      const selectedDeck = appDecks.find(d => d.id === deckId);
-      if (!selectedDeck) {
-        renderStatsDeckSelectionList();
-        return;
-      }
-
-      activeStatsDeckId = deckId;
-      const stepSelect = document.getElementById('statsStepSelectDeck');
-      const stepDetail = document.getElementById('statsStepDeckDetail');
-
-      stepSelect.classList.add('hidden');
-      stepDetail.classList.remove('hidden');
-
-      document.getElementById('statsActiveDeckTitle').textContent = selectedDeck.title;
-      document.getElementById('statsSelectedDeckSubtitle').textContent = `Deck: ${selectedDeck.title}`;
-      document.getElementById('statsQuickStartQuizBtn').onclick = () => startDeckQuiz(selectedDeck.id);
-
-      // Filter logs strictly for the single chosen .apkg deck
-      const deckLogs = appLogs.filter(l => l.deck_id === selectedDeck.id);
-
-      // Update 3 KPI Cards strictly for this deck
-      const totalSessions = deckLogs.length;
-      const avgScore = totalSessions === 0
-        ? 0
-        : Math.round(deckLogs.reduce((acc, l) => acc + Number(l.percentage), 0) / totalSessions);
-      const maxScore = totalSessions === 0
-        ? 0
-        : Math.round(Math.max(...deckLogs.map(l => Number(l.percentage))));
-
-      document.getElementById('kpiTotalSessions').textContent = totalSessions;
-      document.getElementById('kpiAvgScore').textContent = `${avgScore}%`;
-      document.getElementById('kpiMaxScore').textContent = `${maxScore}%`;
-      document.getElementById('logCountText').textContent = `${totalSessions} sesi`;
-
-      // Render History Table strictly for this deck (newest on top)
-      const tbody = document.getElementById('studyLogsTableBody');
-      if (deckLogs.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="3" class="py-8 text-center text-zinc-500 text-xs">
-              Belum ada riwayat sesi latihan untuk deck <strong class="text-zinc-300">"${selectedDeck.title}"</strong>. Mulai kuis pada deck ini untuk mencatat progres nilai.
-            </td>
-          </tr>
-        `;
-      } else {
-        const reversed = [...deckLogs].reverse();
-        tbody.innerHTML = reversed.map(lg => {
-          const pct = Math.round(Number(lg.percentage));
-          const badgeCls = pct >= 75
-            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-            : pct >= 50
-            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-            : 'bg-rose-500/15 text-rose-400 border-rose-500/30';
-
-          return `
-            <tr class="hover:bg-studio-surface/50 transition">
-              <td class="py-3 px-5 font-mono text-xs text-zinc-300 whitespace-nowrap">${formatTimestampChart(lg.studied_at)}</td>
-              <td class="py-3 px-5 text-center font-mono text-xs text-zinc-300">${lg.score} / ${lg.total_cards}</td>
-              <td class="py-3 px-5 text-right">
-                <span class="px-2.5 py-0.5 rounded-md border font-mono text-xs font-bold ${badgeCls}">${pct}%</span>
-              </td>
-            </tr>
-          `;
-        }).join('');
-      }
-
-      // Render Chart.js Progression Line/Area Chart strictly for this deck
-      const ctx = document.getElementById('scoreProgressionChart').getContext('2d');
-      if (scoreChartInstance) {
-        scoreChartInstance.destroy();
-      }
-
-      const labels = deckLogs.map(l => formatTimestampChart(l.studied_at));
-      const values = deckLogs.map(l => Number(l.percentage));
-
-      const gradient = ctx.createLinearGradient(0, 0, 0, 300);
-      gradient.addColorStop(0, 'rgba(59, 130, 246, 0.35)');
-      gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
-
-      scoreChartInstance = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [{
-            label: `${selectedDeck.title} (%)`,
-            data: values,
-            borderColor: '#3b82f6',
-            backgroundColor: gradient,
-            borderWidth: 3,
-            pointBackgroundColor: '#60a5fa',
-            pointBorderColor: '#0f1014',
-            pointBorderWidth: 2,
-            pointRadius: 5,
-            pointHoverRadius: 7,
-            fill: true,
-            tension: 0.32
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: '#181920',
-              titleColor: '#93c5fd',
-              bodyColor: '#ffffff',
-              borderColor: '#2e313f',
-              borderWidth: 1,
-              padding: 12,
-              callbacks: {
-                afterLabel: (context) => {
-                  const item = deckLogs[context.dataIndex];
-                  return item ? `Skor: ${item.score}/${item.total_cards} kartu benar` : '';
-                }
-              }
-            }
-          },
-          scales: {
-            x: {
-              grid: { color: 'rgba(46, 49, 63, 0.45)' },
-              ticks: { color: '#9ca3af', font: { family: 'JetBrains Mono', size: 11 } }
-            },
-            y: {
-              min: 0,
-              max: 100,
-              grid: { color: 'rgba(46, 49, 63, 0.45)' },
-              ticks: {
-                color: '#9ca3af',
-                font: { family: 'JetBrains Mono', size: 11 },
-                callback: (val) => `${val}%`
-              }
-            }
-          }
-        }
-      });
-    }
-
-    // ------------------------------------------------------------
-    // 9. TAB NAVIGATION & INITIALIZATION
-    // ------------------------------------------------------------
-    function switchTab(tabName, keepSelectedStatsDeck = false) {
-      const viewLib = document.getElementById('viewLibrary');
-      const viewQuiz = document.getElementById('viewQuiz');
-      const viewStats = document.getElementById('viewStats');
-
-      const btnLib = document.getElementById('tabBtnLibrary');
-      const btnStats = document.getElementById('tabBtnStats');
-
-      viewQuiz.classList.add('hidden');
-
-      if (tabName === 'library') {
-        viewLib.classList.remove('hidden');
-        viewStats.classList.add('hidden');
-
-        btnLib.className = 'flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-blue-600 text-white shadow';
-        btnStats.className = 'flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 text-zinc-400 hover:text-zinc-100';
-      } else if (tabName === 'stats') {
-        viewLib.classList.add('hidden');
-        viewStats.classList.remove('hidden');
-
-        btnStats.className = 'flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-blue-600 text-white shadow';
-        btnLib.className = 'flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 text-zinc-400 hover:text-zinc-100';
-
-        if (keepSelectedStatsDeck && activeStatsDeckId) {
-          openDeckStatsDetail(activeStatsDeckId);
-        } else {
-          activeStatsDeckId = null;
-          renderStatsDeckSelectionList();
-        }
-      }
-    }
-
-    // ------------------------------------------------------------
-    // 6. DECK LIBRARY RENDERING & THREE-DOTS ('⋮') ACTION MENU
-    // ------------------------------------------------------------
-    function formatDateIndo(isoString) {
+    function formatDateTime(isoString) {
       const d = new Date(isoString);
-      return d.toLocaleDateString('id-ID', {
+      return d.toLocaleString('id-ID', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -1609,217 +1089,16 @@
       });
     }
 
-    function renderDecksLibrary() {
-      const grid = document.getElementById('decksGrid');
-      const badge = document.getElementById('deckCountBadge');
-      badge.textContent = appDecks.length;
-
-      if (appDecks.length === 0) {
-        grid.innerHTML = `
-          <div class="col-span-full rounded-2xl bg-studio-card border border-dashed border-studio-border p-10 text-center">
-            <p class="text-sm font-semibold text-zinc-300">Belum ada deck tersimpan</p>
-            <p class="text-xs text-zinc-500 mt-1">Upload file <span class="font-mono text-blue-400">.apkg</span> di atas untuk mulai membuat kuis pilihan ganda.</p>
-          </div>
-        `;
-        return;
-      }
-
-      grid.innerHTML = '';
-      appDecks.forEach(deck => {
-        const deckLogs = appLogs.filter(l => l.deck_id === deck.id);
-        const lastLog = deckLogs.length > 0 ? deckLogs[deckLogs.length - 1] : null;
-        const lastScoreText = lastLog ? `${Math.round(lastLog.percentage)}%` : 'Belum dites';
-        const lastScoreColor = !lastLog
-          ? 'text-zinc-500'
-          : lastLog.percentage >= 75
-          ? 'text-emerald-400'
-          : lastLog.percentage >= 50
-          ? 'text-amber-400'
-          : 'text-rose-400';
-
-        const cardCount = deck.cards ? deck.cards.length : 0;
-        const mediaCount = deck.cards ? deck.cards.filter(c => c.image_url).length : 0;
-
-        const cardEl = document.createElement('div');
-        cardEl.className = 'relative rounded-2xl bg-studio-card hover:bg-studio-surface/70 border border-studio-border hover:border-blue-500/40 p-5 transition flex flex-col justify-between shadow-lg group';
-
-        cardEl.innerHTML = `
-          <div>
-            <!-- Top Row: Icon + Three-Dots ('⋮') Menu Button -->
-            <div class="flex items-start justify-between gap-2 mb-3">
-              <div class="flex items-center gap-2">
-                <span class="px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-500/25 text-blue-400 font-mono text-xs font-bold">
-                  ${cardCount} Kartu
-                </span>
-                ${mediaCount > 0 ? `<span class="px-2 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/25 text-indigo-300 text-[11px] font-medium">${mediaCount} Gambar</span>` : ''}
-              </div>
-
-              <!-- Three-Dots ('⋮') Dropdown Trigger -->
-              <div class="relative">
-                <button type="button" onclick="toggleDeckMenu(event, '${deck.id}')" aria-label="Menu Deck"
-                  class="w-8 h-8 rounded-lg bg-studio-bg/80 hover:bg-zinc-700 border border-studio-border text-zinc-300 hover:text-white flex items-center justify-center font-bold text-lg transition">
-                  ⋮
-                </button>
-
-                <!-- Dropdown Menu -->
-                <div id="deckMenu-${deck.id}" class="${openMenuDeckId === deck.id ? '' : 'hidden'} absolute right-0 mt-1.5 w-48 rounded-xl bg-zinc-900 border border-zinc-700 shadow-2xl py-1.5 z-30">
-                  <button type="button" onclick="viewDeckStatistics('${deck.id}', event)"
-                    class="w-full px-3.5 py-2 text-left text-xs font-medium text-zinc-200 hover:bg-emerald-600/20 hover:text-emerald-300 flex items-center gap-2 transition">
-                    <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
-                    </svg>
-                    <span>Lihat Statistik Nilai</span>
-                  </button>
-                  <button type="button" onclick="exportDeckToAnkiTxt(event, '${deck.id}')"
-                    class="w-full px-3.5 py-2 text-left text-xs font-medium text-zinc-200 hover:bg-blue-600/20 hover:text-blue-300 flex items-center gap-2 transition">
-                    <svg class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    <span>Export ke Anki (.txt)</span>
-                  </button>
-                  <div class="my-1 border-t border-zinc-800"></div>
-                  <button type="button" onclick="promptDeleteDeck(event, '${deck.id}')"
-                    class="w-full px-3.5 py-2 text-left text-xs font-semibold text-rose-400 hover:bg-rose-500/15 flex items-center gap-2 transition">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                    <span>Hapus Deck</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Deck Title -->
-            <h3 class="text-base font-bold text-white group-hover:text-blue-300 transition line-clamp-2 leading-snug">
-              ${deck.title}
-            </h3>
-            <p class="text-[11px] text-zinc-500 mt-1.5 font-mono">
-              Dibuat: ${formatDateIndo(deck.created_at)}
-            </p>
-          </div>
-
-          <!-- Footer Metrics & Start Button -->
-          <div class="mt-5 pt-4 border-t border-studio-border/80 flex items-center justify-between gap-3">
-            <div>
-              <span class="block text-[10px] uppercase tracking-wider text-zinc-500">Nilai Terakhir</span>
-              <span class="text-sm font-mono font-bold ${lastScoreColor}">${lastScoreText}</span>
-            </div>
-
-            <button type="button" onclick="startDeckQuiz('${deck.id}')"
-              class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md shadow-blue-600/20 flex items-center gap-1.5 transition">
-              <span>Mulai Kuis</span>
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-              </svg>
-            </button>
-          </div>
-        `;
-
-        grid.appendChild(cardEl);
-      });
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
-    function toggleDeckMenu(event, deckId) {
-      event.stopPropagation();
-      openMenuDeckId = openMenuDeckId === deckId ? null : deckId;
-      renderDecksLibrary();
-    }
-
-    // Close three-dots menu when clicking anywhere outside
-    document.addEventListener('click', () => {
-      if (openMenuDeckId !== null) {
-        openMenuDeckId = null;
-        renderDecksLibrary();
-      }
-    });
-
-    function promptDeleteDeck(event, deckId) {
-      event.stopPropagation();
-      openMenuDeckId = null;
-      renderDecksLibrary();
-
-      const deck = appDecks.find(d => d.id === deckId);
-      if (!deck) return;
-
-      pendingDeleteDeckId = deckId;
-      document.getElementById('deleteTargetTitle').textContent = `"${deck.title}"`;
-      document.getElementById('deleteConfirmModal').classList.remove('hidden');
-    }
-
-    function closeDeleteModal() {
-      pendingDeleteDeckId = null;
-      document.getElementById('deleteConfirmModal').classList.add('hidden');
-    }
-
-    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
-      if (!pendingDeleteDeckId) return;
-      const targetId = pendingDeleteDeckId;
-      closeDeleteModal();
-
-      try {
-        // Delete from IndexedDB
-        await idbDelete('decks', targetId);
-        const logsToDelete = appLogs.filter(l => l.deck_id === targetId);
-        for (const lg of logsToDelete) {
-          await idbDelete('study_logs', lg.id);
-        }
-
-        // Delete from Supabase (cascade removes cards & study_logs)
-        if (supabaseClient) {
-          await supabaseClient.from('decks').delete().eq('id', targetId);
-        }
-
-        showToast('Deck berhasil dihapus.', 'success');
-        await loadAllData();
-      } catch (err) {
-        showToast('Gagal menghapus deck.', 'error');
-      }
-    });
-
-    function exportDeckToAnkiTxt(event, deckId) {
-      event.stopPropagation();
-      openMenuDeckId = null;
-      renderDecksLibrary();
-
-      const deck = appDecks.find(d => d.id === deckId);
-      if (!deck || !deck.cards) return;
-
-      // Build Tab-Separated file compatible with AllInOne (kprim, mc, sc)
-      const lines = ['#separator:tab', '#html:true'];
-      deck.cards.forEach(card => {
-        const combined = [
-          { text: card.correct_answer, isCorrect: true },
-          ...(card.distractors || []).slice(0, 3).map(d => ({ text: d, isCorrect: false }))
-        ];
-        const shuffled = shuffleArray(combined);
-        const binaryMask = shuffled.map(o => (o.isCorrect ? '1' : '0')).join(' ');
-        const qClean = card.question.replace(/\t/g, ' ').replace(/\n/g, '<br>');
-        const optsClean = shuffled.map(o => o.text.replace(/\t/g, ' '));
-
-        lines.push([qClean, '2', optsClean[0] || '', optsClean[1] || '', optsClean[2] || '', optsClean[3] || '', binaryMask].join('\t'));
-      });
-
-      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${deck.title.replace(/[^a-z0-9\-_ ]/gi, '_')}_AnkiMC.txt`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-
-      showToast('File siap import Anki (.txt) dengan opsi teracak berhasil diunduh!', 'success');
-    }
-
-    // ------------------------------------------------------------
-    // 10. INITIALIZATION
-    // ------------------------------------------------------------
-    window.addEventListener('DOMContentLoaded', async () => {
-      await initIndexedDB();
-      initSupabaseFromStorage();
-      await loadAllData();
-    });
+    // Jalankan saat halaman dibuka
+    initApp();
   </script>
 </body>
 </html>
