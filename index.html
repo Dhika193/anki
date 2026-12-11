@@ -109,20 +109,20 @@
         </button>
       </div>
 
-      <!-- Grid Daftar Deck -->
-      <div id="deckGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+      <!-- Daftar Deck Fleksibel (Lebar & Panjang Otomatis Ngikutin Teks) -->
+      <div id="deckGrid" class="flex flex-wrap gap-4 items-stretch">
         <!-- Diisi otomatis via JS -->
       </div>
     </section>
 
     <!-- ==================== VIEW 2: QUIZ RUNNER ==================== -->
-    <section id="view-quiz" class="hidden fade-in w-full max-w-2xl mx-auto space-y-5 transition-all duration-300">
-      <div class="flex items-center justify-between gap-2 bg-slate-900 p-3.5 rounded-2xl border border-slate-800">
+    <section id="view-quiz" class="hidden fade-in w-full sm:w-fit sm:min-w-[540px] max-w-4xl mx-auto space-y-5 transition-all duration-300">
+      <div class="flex items-center justify-between gap-3 bg-slate-900 p-3.5 rounded-2xl border border-slate-800">
         <button onclick="exitQuizToLibrary()" class="text-xs sm:text-sm font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-800 transition shrink-0">
           ← Keluar
         </button>
         <div class="text-center flex-1 min-w-0 px-2">
-          <p id="quizDeckTitle" class="text-xs sm:text-sm font-bold text-white break-words">Nama Deck</p>
+          <p id="quizDeckTitle" class="text-xs sm:text-sm font-bold text-white [overflow-wrap:anywhere]">Nama Deck</p>
           <p id="quizProgressText" class="text-[11px] text-slate-400">Soal 1 dari 10</p>
         </div>
         <button onclick="reshuffleCurrentQuiz()" class="text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-300 px-3 py-1.5 rounded-lg border border-slate-700 transition shrink-0">
@@ -135,14 +135,14 @@
       </div>
 
       <!-- Kotak Soal & Opsi Dinamis -->
-      <div id="quizCardContainer" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-7 space-y-5 shadow-xl h-auto">
+      <div id="quizCardContainer" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-7 space-y-5 shadow-xl h-auto w-full">
         <div id="quizImageWrapper" class="hidden rounded-xl overflow-hidden bg-slate-950 border border-slate-800 flex justify-center p-2">
           <img id="quizImage" src="" alt="Gambar Soal" class="max-h-72 object-contain rounded-lg" />
         </div>
 
         <div class="w-full">
           <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Pertanyaan</span>
-          <h3 id="quizQuestionText" class="text-base sm:text-lg font-bold text-white mt-1.5 leading-relaxed break-words whitespace-pre-wrap">
+          <h3 id="quizQuestionText" class="text-base sm:text-lg font-bold text-white mt-1.5 leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">
             Memuat soal...
           </h3>
         </div>
@@ -209,7 +209,7 @@
           </button>
           <div class="text-right min-w-0 flex-1">
             <span class="text-[11px] uppercase tracking-wider text-indigo-400 font-bold">Statistik Materi</span>
-            <h3 id="statsDetailTitle" class="text-sm sm:text-base font-bold text-white break-words">Nama Deck</h3>
+            <h3 id="statsDetailTitle" class="text-sm sm:text-base font-bold text-white [overflow-wrap:anywhere]">Nama Deck</h3>
           </div>
         </div>
 
@@ -638,7 +638,7 @@
       const grid = document.getElementById('deckGrid');
       if (!decks.length) {
         grid.innerHTML = `
-          <div class="col-span-full bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center">
+          <div class="w-full bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center">
             <p class="text-sm font-semibold text-slate-300">Belum ada deck tersimpan</p>
             <p class="text-xs text-slate-500 mt-1">Upload file .apkg, .pdf, .png, atau .jpg di atas untuk mulai membuat kuis.</p>
           </div>
@@ -652,13 +652,13 @@
         const badgeText = lastLog ? `Terakhir: ${lastLog.percentage}%` : 'Belum dilatih';
 
         return `
-          <div class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 flex flex-col justify-between gap-4 relative transition h-auto">
-            <div class="flex items-start justify-between gap-2">
-              <div class="pr-2 min-w-0 flex-1">
+          <div class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 flex flex-col justify-between gap-4 relative transition w-full sm:w-fit sm:min-w-[270px] max-w-full">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
                 <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/20 mb-2">
                   ${deck.cards.length} Kartu
                 </span>
-                <h4 class="font-bold text-sm sm:text-base text-white break-words leading-snug">${escapeHtml(deck.title)}</h4>
+                <h4 class="font-bold text-sm sm:text-base text-white [overflow-wrap:anywhere] leading-snug">${escapeHtml(deck.title)}</h4>
               </div>
 
               <div class="relative shrink-0">
@@ -680,8 +680,8 @@
               </div>
             </div>
 
-            <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
-              <span class="text-[11px] text-slate-400">${badgeText}</span>
+            <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-4">
+              <span class="text-[11px] text-slate-400 whitespace-nowrap">${badgeText}</span>
               <button onclick="startDeckQuiz('${deck.id}')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-md shadow-indigo-600/20 shrink-0">
                 Mulai Kuis →
               </button>
@@ -793,20 +793,6 @@
       const card = currentQuizCards[currentCardIndex];
       const total = currentQuizCards.length;
 
-      // Lebarkan kotak kuis secara otomatis kalau teks soal atau opsi panjang
-      const quizSection = document.getElementById('view-quiz');
-      const maxTextLength = Math.max(
-        card.question.length,
-        ...card.shuffledOptions.map(opt => opt.length)
-      );
-      if (maxTextLength > 180) {
-        quizSection.className = "fade-in w-full max-w-4xl mx-auto space-y-5 transition-all duration-300";
-      } else if (maxTextLength > 90) {
-        quizSection.className = "fade-in w-full max-w-3xl mx-auto space-y-5 transition-all duration-300";
-      } else {
-        quizSection.className = "fade-in w-full max-w-2xl mx-auto space-y-5 transition-all duration-300";
-      }
-
       document.getElementById('quizProgressText').textContent = `Soal ${currentCardIndex + 1} dari ${total}`;
       document.getElementById('quizProgressBar').style.width = `${((currentCardIndex + 1) / total) * 100}%`;
       document.getElementById('quizQuestionText').textContent = card.question;
@@ -830,7 +816,7 @@
           <span class="w-7 h-7 rounded-lg bg-slate-800 group-hover:bg-indigo-600 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 transition">
             ${letters[idx]}
           </span>
-          <span class="text-xs sm:text-sm text-slate-200 leading-relaxed break-words whitespace-pre-wrap flex-1 min-w-0">${escapeHtml(optText)}</span>
+          <span class="text-xs sm:text-sm text-slate-200 leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap flex-1 min-w-0">${escapeHtml(optText)}</span>
         </button>
       `).join('');
     }
@@ -939,7 +925,7 @@
           <div onclick="viewDeckStatistics('${deck.id}')"
                class="flex items-center justify-between gap-4 p-4 rounded-xl bg-slate-950 hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/50 cursor-pointer transition group h-auto">
             <div class="min-w-0 flex-1">
-              <h4 class="font-bold text-sm sm:text-base text-white break-words group-hover:text-indigo-300 transition">
+              <h4 class="font-bold text-sm sm:text-base text-white [overflow-wrap:anywhere] group-hover:text-indigo-300 transition">
                 ${escapeHtml(deck.title)}
               </h4>
               <p class="text-xs text-slate-400 mt-1">
