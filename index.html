@@ -415,7 +415,7 @@
     }
 
     // =========================================================================
-    // GEMINI AI HELPER (FETCH DENGAN DUAL AUTH HEADER + QUERY KEY)
+    // GEMINI AI HELPER
     // =========================================================================
     async function callGeminiAPI(partsArray) {
       const apiKey = getGeminiApiKey();
@@ -448,15 +448,22 @@
     async function analyzeContentWithGeminiAI({ rawText = "", imageBase64 = null, mimeType = "image/jpeg" }, statusCallback) {
       if (statusCallback) statusCallback("AI sedang memeriksa apakah terdapat materi belajar...");
 
-      const instruction = `Kamu adalah sistem Smart Scanner pendidikan. Tugasmu memeriksa input (teks atau gambar) dan menentukan apakah di dalamnya TERDETEKSI MATERI BELAJAR (soal ujian/kuis, rangkuman pelajaran, definisi istilah, catatan kuliah/sekolah) atau TIDAK TERDETEKSI MATERI (foto selfie/pemandangan/meme, struk belanja, layar kosong, teks acak/tidak terbaca, atau obrolan non-edukasi).
+      const instruction = `Kamu adalah filter validasi materi belajar yang SANGAT KETAT.
+Periksa apakah input (teks atau gambar) benar-benar mengandung TEKS SOAL UJIAN atau CATATAN MATERI PELAJARAN/KULIAH yang terbaca jelas.
+
+Aturan Penolakan MUTLAK (WAJIB balas has_material: false):
+- Gambar polos, gelap, buram, layar kosong, atau tidak ada tulisan.
+- Foto objek sehari-hari (meja, tembok, ruangan, tangan, makanan, kendaraan, pemandangan, wajah/selfie, game, meme, struk belanja, chat biasa) meskipun ada sedikit tulisan/merek.
+- Teks acak/tidak bermakna atau kurang dari 2 kalimat materi/soal.
+- DILARANG KERAS mengarang atau menebak soal dari benda yang terlihat di foto!
 
 Aturan Output (balas HANYA dalam JSON valid tanpa markdown):
-1. Jika TIDAK terdeteksi materi belajar yang valid:
-{"has_material": false, "reason": "Alasan singkat kenapa gagal (contoh: Gambar hanya berisi foto objek/struk dan tidak ada soal atau catatan materi)."}
+1. Jika TIDAK memenuhi syarat materi belajar:
+{"has_material": false, "reason": "Tidak terdeteksi teks soal atau catatan materi pelajaran pada file ini."}
 
-2. Jika TERDETEKSI materi belajar:
-- Jika input berisi soal pilihan ganda, ekstrak semua soal beserta semua opsinya (hingga 5 opsi A-E). Tentukan "correct_option" yang PALING BENAR berdasarkan pengetahuan akademikmu (jangan asal pilih opsi pertama!), serta tulis "explanation" (1-2 kalimat penjelasan kenapa jawaban itu benar).
-- Jika input berisi catatan/rangkuman materi tanpa soal, buatkan 3 sampai 10 soal pilihan ganda berkualitas dari materi tersebut lengkap dengan 4 opsi, "correct_option", dan "explanation".
+2. Jika BENAR-BENAR berisi teks soal atau catatan pelajaran:
+- Ekstrak soal pilihan ganda beserta semua opsinya (hingga 5 opsi A-E), tentukan "correct_option" yang paling benar secara akademik, dan tulis "explanation" (1-2 kalimat).
+- Jika berupa catatan materi tertulis, buat 3-10 soal pilihan ganda dari teks tersebut.
 Format JSON:
 {
   "has_material": true,
@@ -464,7 +471,7 @@ Format JSON:
     {
       "question": "Teks pertanyaan",
       "options": ["Opsi 1", "Opsi 2", "Opsi 3", "Opsi 4"],
-      "correct_option": "Teks persis salah satu opsi yang benar",
+      "correct_option": "Teks persis opsi yang benar",
       "explanation": "Penjelasan singkat"
     }
   ]
@@ -484,7 +491,12 @@ Format JSON:
       }
 
       const rawJson = await callGeminiAPI(parts);
-      return JSON.parse(rawJson);
+      const parsed = JSON.parse(rawJson);
+
+      if (parsed.has_material === true && (!Array.isArray(parsed.questions) || parsed.questions.length === 0)) {
+        return { has_material: false, reason: "Tidak ditemukan soal yang valid dari materi." };
+      }
+      return parsed;
     }
 
     async function verifyCardsWithGeminiAI(cards, statusCallback) {
