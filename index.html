@@ -3,19 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mending Belajar — .apkg, PDF & Image to Multiple Choice</title>
+  <title>Mending Belajar — AI Quiz & .apkg, PDF, Image Converter</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💡</text></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- JSZip & sql.js untuk ekstrak .apkg -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
-  <!-- PDF.js untuk ekstrak teks PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <!-- Tesseract.js untuk OCR gambar PNG/JPG -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <!-- Chart.js untuk grafik perkembangan nilai -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <!-- Supabase JS Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
@@ -28,7 +23,7 @@
 
   <!-- Header -->
   <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-30">
-    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3 flex-wrap">
       <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchTab('library')">
         <div class="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-500/10 shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -42,21 +37,68 @@
               Menghubungkan...
             </span>
           </div>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Converter .apkg, PDF & Gambar ke Pilihan Ganda</p>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Converter .apkg, PDF & Gambar ke Pilihan Ganda + AI</p>
         </div>
       </div>
 
-      <!-- Navigasi Tab -->
-      <nav class="flex items-center gap-1.5 bg-slate-800/70 p-1 rounded-xl border border-slate-700/60 shrink-0">
-        <button id="nav-library" onclick="switchTab('library')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition">
-          Deck Library
+      <!-- Navigasi Tab + Tombol AI Key -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnAiConfig" onclick="openAiKeyModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1.5 transition">
+          <span id="aiStatusDot">⚪</span>
+          <span>AI Key</span>
         </button>
-        <button id="nav-stats" onclick="switchTab('stats')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition">
-          Statistik Nilai
-        </button>
-      </nav>
+        <nav class="flex items-center gap-1.5 bg-slate-800/70 p-1 rounded-xl border border-slate-700/60 shrink-0">
+          <button id="nav-library" onclick="switchTab('library')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition">
+            Deck Library
+          </button>
+          <button id="nav-stats" onclick="switchTab('stats')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition">
+            Statistik Nilai
+          </button>
+        </nav>
+      </div>
     </div>
   </header>
+
+  <!-- Modal Pengaturan Gemini API Key -->
+  <div id="aiKeyModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-white">Pengaturan Gemini AI</h3>
+        <button onclick="closeAiKeyModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        Masukkan API Key dari <b>aistudio.google.com/apikey</b> agar AI otomatis mencari kunci jawaban yang benar dan memberikan pembahasan saat kamu upload PDF atau gambar. Key disimpan aman di browser perangkat ini.
+      </p>
+      <input type="password" id="geminiKeyInput" placeholder="Tempel AIzaSy... di sini"
+             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="clearGeminiApiKey()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition">
+          Hapus Key
+        </button>
+        <button onclick="saveGeminiApiKey()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+          Simpan API Key
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edit Kunci Jawaban Manual -->
+  <div id="editKeyModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl">
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-base text-white">Edit Kunci Jawaban</h3>
+          <p id="editKeyDeckTitle" class="text-xs text-slate-400">Nama Deck</p>
+        </div>
+        <button onclick="closeEditKeyModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div id="editKeyListContainer" class="p-5 overflow-y-auto space-y-4 flex-1"></div>
+      <div class="p-4 border-t border-slate-800 flex justify-end gap-2">
+        <button onclick="closeEditKeyModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white">Batal</button>
+        <button onclick="saveEditedDeckKeys()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Main Content -->
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
@@ -75,7 +117,7 @@
         </div>
         <h2 class="text-base sm:text-lg font-bold text-white">Upload File Materi (.apkg, .pdf, .png, .jpg)</h2>
         <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-md mx-auto">
-          Otomatis ekstrak kartu, teks PDF, atau OCR gambar menjadi soal pilihan ganda ABCD dan tersimpan ke cloud.
+          Otomatis ekstrak teks & pakai AI untuk mencari kunci jawaban yang benar + pembahasan singkat.
         </p>
         <div class="mt-3 flex flex-wrap justify-center gap-1.5 text-[11px] font-medium text-slate-300">
           <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700">.APKG</span>
@@ -84,7 +126,6 @@
           <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700">.JPG</span>
         </div>
 
-        <!-- Loading Indicator saat memproses file -->
         <div id="uploadProgress" class="hidden mt-4 pt-4 border-t border-slate-800">
           <div class="flex items-center justify-center gap-2 text-indigo-400 text-sm font-medium">
             <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24">
@@ -100,7 +141,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 class="font-bold text-base sm:text-lg text-white">Daftar Deck Tersimpan</h3>
-          <p class="text-xs text-slate-400">Klik deck untuk mulai latihan atau klik tombol ⋮ untuk hapus/export</p>
+          <p class="text-xs text-slate-400">Klik deck untuk latihan atau klik tombol ⋮ untuk AI Solve, Edit Kunci, Export, dan Hapus</p>
         </div>
         <button id="btnAutoShuffleToggle" onclick="toggleGlobalAutoShuffle()"
                 class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition">
@@ -132,7 +173,6 @@
         <div id="quizProgressBar" class="bg-indigo-500 h-full transition-all duration-300" style="width: 10%"></div>
       </div>
 
-      <!-- Kotak Soal & Opsi Dinamis -->
       <div id="quizCardContainer" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-7 space-y-5 shadow-xl h-auto w-full">
         <div id="quizImageWrapper" class="hidden rounded-xl overflow-hidden bg-slate-950 border border-slate-800 flex justify-center p-2">
           <img id="quizImage" src="" alt="Gambar Soal" class="max-h-72 object-contain rounded-lg" />
@@ -147,11 +187,16 @@
 
         <div id="quizOptionsContainer" class="space-y-3 w-full"></div>
 
-        <div id="quizFeedbackBox" class="hidden pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <p id="quizFeedbackText" class="text-xs sm:text-sm font-semibold"></p>
-          <button id="btnNextQuestion" onclick="advanceQuizCard()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition">
-            Soal Berikutnya →
-          </button>
+        <!-- Feedback + Penjelasan AI -->
+        <div id="quizFeedbackBox" class="hidden pt-4 border-t border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p id="quizFeedbackText" class="text-xs sm:text-sm font-semibold"></p>
+            <button id="btnNextQuestion" onclick="advanceQuizCard()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition">
+              Soal Berikutnya →
+            </button>
+          </div>
+          <div id="quizExplanationBox" class="hidden p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs sm:text-sm text-slate-200 leading-relaxed [overflow-wrap:anywhere]">
+          </div>
         </div>
       </div>
 
@@ -190,7 +235,7 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: STATISTIK PER DECK (2 TAHAP) ==================== -->
+    <!-- ==================== VIEW 3: STATISTIK PER DECK ==================== -->
     <section id="view-stats" class="hidden fade-in space-y-6">
       <div id="statsDeckSelectorPanel" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-8 shadow-xl space-y-5">
         <div class="border-b border-slate-800 pb-4">
@@ -268,9 +313,10 @@
     let currentCardIndex = 0;
     let currentQuizScore = 0;
     let scoreChartInstance = null;
+    let editingDeckId = null;
 
     // =========================================================================
-    // KONFIGURASI SUPABASE
+    // KONFIGURASI SUPABASE & GEMINI AI KEY
     // =========================================================================
     const SUPABASE_URL = "https://lhnbwtujllrmeznhqnhu.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_CoRiJEQUWNXRmEPx1j5Asw_IDVXeKnO";
@@ -288,6 +334,44 @@
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
+    funcfunction getGeminiApiKey() {
+  return localStorage.getItem('mendingbelajar_gemini_key') || '';
+}
+    
+
+    function updateAiStatusBadge() {
+      const dot = document.getElementById('aiStatusDot');
+      if (!dot) return;
+      dot.textContent = getGeminiApiKey() ? '🟢' : '⚪';
+    }
+
+    function openAiKeyModal() {
+      document.getElementById('geminiKeyInput').value = getGeminiApiKey();
+      document.getElementById('aiKeyModal').classList.remove('hidden');
+    }
+
+    function closeAiKeyModal() {
+      document.getElementById('aiKeyModal').classList.add('hidden');
+    }
+
+    function saveGeminiApiKey() {
+      const val = document.getElementById('geminiKeyInput').value.trim();
+      if (!val) {
+        alert("Masukkan API Key terlebih dahulu.");
+        return;
+      }
+      localStorage.setItem('mendingbelajar_gemini_key', val);
+      updateAiStatusBadge();
+      closeAiKeyModal();
+    }
+
+    function clearGeminiApiKey() {
+      localStorage.removeItem('mendingbelajar_gemini_key');
+      document.getElementById('geminiKeyInput').value = '';
+      updateAiStatusBadge();
+      closeAiKeyModal();
+    }
+
     function setCloudStatus(isOnline, detailText = "") {
       const badge = document.getElementById('cloudStatusBadge');
       if (!badge) return;
@@ -300,15 +384,212 @@
       }
     }
 
+    // Helper simpan & baca penjelasan AI (tersimpan di LocalStorage per teks pertanyaan agar tidak perlu ubah skema SQL)
+    function getSavedExplanations() {
+      return JSON.parse(localStorage.getItem('mendingbelajar_explanations') || '{}');
+    }
+
+    function saveCardExplanation(questionText, explanation) {
+      if (!explanation) return;
+      const map = getSavedExplanations();
+      map[questionText.trim()] = explanation;
+      localStorage.setItem('mendingbelajar_explanations', JSON.stringify(map));
+    }
+
+    // =========================================================================
+    // GEMINI AI AUTO-SOLVER & EXPLAINER
+    // =========================================================================
+    async function verifyCardsWithGeminiAI(cards, statusCallback) {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey || !cards.length) return cards;
+
+      if (statusCallback) statusCallback("AI sedang menganalisis kunci jawaban & penjelasan...");
+
+      const payloadQuestions = cards.map((c, idx) => {
+        const allOpts = [c.correctAnswer, ...c.distractors];
+        return {
+          index: idx,
+          question: c.question,
+          options: allOpts
+        };
+      });
+
+      const prompt = `Kamu adalah asisten guru ahli. Tentukan opsi jawaban yang PALING BENAR dari array "options" untuk setiap soal di bawah ini, dan berikan penjelasan singkat (1-2 kalimat) dalam Bahasa Indonesia kenapa jawaban tersebut benar dan kenapa opsi lain salah.
+Balas HANYA dalam format JSON array valid tanpa markdown:
+[{"index": 0, "correct_option": "teks persis dari options", "explanation": "penjelasan singkat"}]
+
+Daftar soal:
+${JSON.stringify(payloadQuestions)}`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json" }
+          })
+        });
+
+        if (!res.ok) throw new Error("API Gemini gagal merespons (" + res.status + ")");
+        const data = await res.json();
+        const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        const results = JSON.parse(rawReply);
+
+        const updatedCards = [...cards];
+        for (const item of results) {
+          const card = updatedCards[item.index];
+          if (!card) continue;
+
+          const allOpts = [card.correctAnswer, ...card.distractors];
+          const matchedOpt = allOpts.find(
+            o => o.trim().toLowerCase() === String(item.correct_option || "").trim().toLowerCase()
+          );
+
+          if (matchedOpt) {
+            card.correctAnswer = matchedOpt;
+            card.distractors = allOpts.filter(o => o !== matchedOpt);
+          }
+
+          if (item.explanation) {
+            card.explanation = item.explanation;
+            saveCardExplanation(card.question, item.explanation);
+          }
+        }
+        return updatedCards;
+      } catch (err) {
+        console.warn("AI Auto-Solver dilewati:", err);
+        return cards;
+      }
+    }
+
+    async function runAiSolveOnExistingDeck(deckId) {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        openAiKeyModal();
+        return;
+      }
+
+      const deck = decks.find(d => d.id === deckId);
+      if (!deck) return;
+
+      const progressBox = document.getElementById('uploadProgress');
+      const statusText = document.getElementById('uploadStatusText');
+      progressBox.classList.remove('hidden');
+      statusText.textContent = `AI sedang mengecek ${deck.cards.length} soal di "${deck.title}"...`;
+
+      try {
+        const solvedCards = await verifyCardsWithGeminiAI(deck.cards, txt => { statusText.textContent = txt; });
+        deck.cards = solvedCards;
+
+        if (supabaseClient) {
+          for (const c of solvedCards) {
+            await supabaseClient
+              .from('cards')
+              .update({
+                correct_answer: c.correctAnswer,
+                distractors: c.distractors
+              })
+              .eq('id', c.id);
+          }
+          await loadAllData();
+        } else {
+          saveLocalFallback();
+        }
+
+        renderDeckLibrary();
+        alert("Selesai! Kunci jawaban & penjelasan AI sudah diperbarui.");
+      } catch (err) {
+        alert("Gagal memproses AI: " + err.message);
+      } finally {
+        progressBox.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // MODAL EDIT KUNCI MANUAL
+    // =========================================================================
+    function openEditKeyModal(deckId) {
+      const deck = decks.find(d => d.id === deckId);
+      if (!deck) return;
+      editingDeckId = deckId;
+
+      document.getElementById('editKeyDeckTitle').textContent = deck.title;
+      const container = document.getElementById('editKeyListContainer');
+
+      container.innerHTML = deck.cards.map((card, cIdx) => {
+        const opts = [card.correctAnswer, ...card.distractors];
+        return `
+          <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+            <p class="text-xs sm:text-sm font-bold text-white">${cIdx + 1}. ${escapeHtml(card.question)}</p>
+            <div class="space-y-1.5">
+              ${opts.map((opt, oIdx) => `
+                <label class="flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-900 cursor-pointer text-xs text-slate-300">
+                  <input type="radio" name="key_card_${cIdx}" value="${escapeHtml(opt)}" ${oIdx === 0 ? 'checked' : ''} class="mt-0.5 accent-indigo-500" />
+                  <span class="[overflow-wrap:anywhere]">${escapeHtml(opt)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('editKeyModal').classList.remove('hidden');
+    }
+
+    function closeEditKeyModal() {
+      document.getElementById('editKeyModal').classList.add('hidden');
+      editingDeckId = null;
+    }
+
+    async function saveEditedDeckKeys() {
+      const deck = decks.find(d => d.id === editingDeckId);
+      if (!deck) return;
+
+      deck.cards.forEach((card, cIdx) => {
+        const allOpts = [card.correctAnswer, ...card.distractors];
+        const selectedInput = document.querySelector(`input[name="key_card_${cIdx}"]:checked`);
+        if (selectedInput) {
+          const newCorrect = selectedInput.value;
+          card.correctAnswer = newCorrect;
+          card.distractors = allOpts.filter(o => o !== newCorrect);
+        }
+      });
+
+      if (supabaseClient) {
+        try {
+          for (const c of deck.cards) {
+            await supabaseClient
+              .from('cards')
+              .update({
+                correct_answer: c.correctAnswer,
+                distractors: c.distractors
+              })
+              .eq('id', c.id);
+          }
+          await loadAllData();
+        } catch (err) {
+          console.error("Gagal update kunci di Supabase:", err);
+        }
+      } else {
+        saveLocalFallback();
+      }
+
+      closeEditKeyModal();
+      renderDeckLibrary();
+    }
+
     // =========================================================================
     // INISIALISASI & PENYIMPANAN (SUPABASE + FALLBACK LOCALSTORAGE)
     // =========================================================================
     async function initApp() {
+      updateAiStatusBadge();
       await loadAllData();
       renderDeckLibrary();
     }
 
     async function loadAllData() {
+      const expMap = getSavedExplanations();
       if (supabaseClient) {
         try {
           const { data: dbDecks, error: deckErr } = await supabaseClient
@@ -334,7 +615,8 @@
               question: c.question,
               imageUrl: c.image_url,
               correctAnswer: c.correct_answer,
-              distractors: c.distractors || []
+              distractors: c.distractors || [],
+              explanation: expMap[c.question.trim()] || ""
             }))
           }));
 
@@ -413,7 +695,14 @@
         }
 
         statusText.textContent = `Menyusun ${extractedPairs.length} soal pilihan ganda ABCD...`;
-        const generatedCards = generateMultipleChoiceCards(extractedPairs);
+        let generatedCards = generateMultipleChoiceCards(extractedPairs);
+
+        // Jika Gemini API Key terpasang, otomatis cari kunci jawaban yang benar & penjelasan
+        if (getGeminiApiKey() && ext !== 'apkg') {
+          generatedCards = await verifyCardsWithGeminiAI(generatedCards, txt => {
+            statusText.textContent = txt;
+          });
+        }
 
         statusText.textContent = "Menyimpan deck ke cloud...";
         await saveNewDeck(deckTitle, generatedCards);
@@ -523,12 +812,10 @@
       const ocrText = result.data.text || "";
       const pairs = extractPairsFromPlainText(ocrText);
 
-      // Teks sudah terbaca oleh OCR: jadikan soal teks tanpa menempelkan gambar terus-menerus
       if (pairs.length > 0) {
         return pairs.map(p => ({ ...p, imageUrl: null }));
       }
 
-      // Hanya tampilkan gambar jika memang gambar ilustrasi/diagram tanpa teks soal
       return [{
         question: "Perhatikan gambar materi ini dan pilih jawaban yang sesuai:",
         answer: "Sesuai keterangan pada gambar",
@@ -536,7 +823,6 @@
       }];
     }
 
-    // Ekstrak soal dari PDF maupun hasil OCR gambar (mendukung soal bernomor A/B/C/D maupun catatan biasa)
     function extractPairsFromPlainText(rawText) {
       const cleanedText = rawText
         .replace(/\r/g, "")
@@ -545,14 +831,12 @@
         .filter(l => l && !/^\d+\s*\/\s*\d+$/.test(l))
         .join("\n");
 
-      // Cek apakah teks sudah berbentuk soal bernomor dengan opsi a. b. c. d.
       const mcqBlocks = cleanedText.split(/(?=(?:^|\n)\s*\d{1,3}[.)]\s+)/).filter(b => /^\s*\d{1,3}[.)]\s+/.test(b));
       const parsedMcqs = [];
 
       for (const block of mcqBlocks) {
         const withoutNum = block.replace(/^\s*\d{1,3}[.)]\s+/, "").trim();
 
-        // Deteksi kalau ada kunci jawaban tertulis (misal "Jawaban: B" atau "Kunci: A")
         let keyLetter = null;
         const keyMatch = withoutNum.match(/(?:kunci|jawaban)\s*[:=-]\s*([a-eA-E])\b/i);
         if (keyMatch) {
@@ -560,7 +844,6 @@
         }
         const bodyClean = withoutNum.replace(/(?:kunci|jawaban)\s*[:=-]\s*[a-eA-E]\b.*/is, "").trim();
 
-        // Pecah pertanyaan dan opsi a. b. c. d. (atau A. B. C. D.)
         const parts = bodyClean.split(/(?:^|\n|\s)([a-eA-E])[.)]\s+/);
         if (parts.length >= 5) {
           const questionText = parts[0].replace(/\s+/g, " ").trim();
@@ -600,7 +883,6 @@
         return parsedMcqs.slice(0, 60);
       }
 
-      // Fallback untuk catatan materi biasa ("Istilah : Penjelasan" atau baris berpasangan)
       const lines = cleanedText
         .split("\n")
         .map(l => l.trim())
@@ -743,7 +1025,13 @@
                 <button onclick="toggleDeckMenu(event, '${deck.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Opsi Deck">
                   ⋮
                 </button>
-                <div id="menu-${deck.id}" class="hidden absolute right-0 mt-1 w-44 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl py-1.5 z-20 text-xs">
+                <div id="menu-${deck.id}" class="hidden absolute right-0 mt-1 w-48 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl py-1.5 z-20 text-xs">
+                  <button onclick="runAiSolveOnExistingDeck('${deck.id}')" class="w-full text-left px-3.5 py-2 hover:bg-slate-700 text-indigo-300 font-semibold flex items-center gap-2">
+                    ✨ AI Cari Kunci & Jelaskan
+                  </button>
+                  <button onclick="openEditKeyModal('${deck.id}')" class="w-full text-left px-3.5 py-2 hover:bg-slate-700 text-slate-200 flex items-center gap-2">
+                    ✏️ Edit Kunci Jawaban
+                  </button>
                   <button onclick="viewDeckStatistics('${deck.id}')" class="w-full text-left px-3.5 py-2 hover:bg-slate-700 text-slate-200 flex items-center gap-2">
                     📈 Lihat Statistik Nilai
                   </button>
@@ -885,6 +1173,7 @@
       }
 
       document.getElementById('quizFeedbackBox').classList.add('hidden');
+      document.getElementById('quizExplanationBox').classList.add('hidden');
 
       const letters = ['A', 'B', 'C', 'D'];
       const optionsContainer = document.getElementById('quizOptionsContainer');
@@ -899,7 +1188,7 @@
       `).join('');
     }
 
-    function selectQuizOption(selectedIdx) {
+    async function selectQuizOption(selectedIdx) {
       const card = currentQuizCards[currentCardIndex];
       const chosenText = card.shuffledOptions[selectedIdx];
       const isCorrect = chosenText === card.correctAnswer;
@@ -920,6 +1209,7 @@
 
       const feedbackBox = document.getElementById('quizFeedbackBox');
       const feedbackText = document.getElementById('quizFeedbackText');
+      const explanationBox = document.getElementById('quizExplanationBox');
       const nextBtn = document.getElementById('btnNextQuestion');
 
       feedbackBox.classList.remove('hidden');
@@ -932,6 +1222,23 @@
       }
 
       nextBtn.textContent = currentCardIndex + 1 >= currentQuizCards.length ? "Lihat Hasil Akhir →" : "Soal Berikutnya →";
+
+      // Tampilkan pembahasan AI (ambil dari cache atau minta langsung jika API Key tersedia)
+      const expMap = getSavedExplanations();
+      let expText = card.explanation || expMap[card.question.trim()] || "";
+
+      if (!expText && getGeminiApiKey()) {
+        explanationBox.classList.remove('hidden');
+        explanationBox.textContent = "✨ AI sedang menyusun penjelasan...";
+        const solved = await verifyCardsWithGeminiAI([card]);
+        expText = solved[0]?.explanation || "";
+        card.explanation = expText;
+      }
+
+      if (expText) {
+        explanationBox.classList.remove('hidden');
+        explanationBox.innerHTML = `<span class="font-bold text-indigo-300">💡 Penjelasan AI:</span> ${escapeHtml(expText)}`;
+      }
     }
 
     async function advanceQuizCard() {
@@ -981,7 +1288,7 @@
     }
 
     // =========================================================================
-    // STATISTIK NILAI PER DECK (2 TAHAP: KOTAK LIST DECK -> GRAFIK DETAIL)
+    // STATISTIK NILAI PER DECK
     // =========================================================================
     function renderStatsDeckList() {
       document.getElementById('statsDeckSelectorPanel').classList.remove('hidden');
