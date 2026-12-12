@@ -37,7 +37,7 @@
               Menghubungkan...
             </span>
           </div>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Converter .apkg, PDF & Gambar ke Pilihan Ganda + AI</p>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Smart Scanner .apkg, PDF & Gambar ke Pilihan Ganda + AI</p>
         </div>
       </div>
 
@@ -67,9 +67,9 @@
         <button onclick="closeAiKeyModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
       </div>
       <p class="text-xs text-slate-400 leading-relaxed">
-        Masukkan API Key dari <b>aistudio.google.com/apikey</b> agar AI otomatis mencari kunci jawaban yang benar dan memberikan pembahasan saat kamu upload PDF atau gambar. Key disimpan aman di browser perangkat ini.
+        Masukkan API Key dari <b>aistudio.google.com/apikey</b> agar AI otomatis memindai materi, menentukan kunci jawaban yang benar, dan memberikan pembahasan. Key disimpan aman di browser perangkat ini.
       </p>
-      <input type="password" id="geminiKeyInput" placeholder="Tempel AIzaSy... di sini"
+      <input type="password" id="geminiKeyInput" placeholder="Tempel API Key di sini..."
              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
       <div class="flex items-center justify-end gap-2 pt-2">
         <button onclick="clearGeminiApiKey()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition">
@@ -115,9 +115,9 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
           </svg>
         </div>
-        <h2 class="text-base sm:text-lg font-bold text-white">Upload File Materi (.apkg, .pdf, .png, .jpg)</h2>
+        <h2 class="text-base sm:text-lg font-bold text-white">Upload / Scan Materi (.apkg, .pdf, .png, .jpg)</h2>
         <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-md mx-auto">
-          Otomatis ekstrak teks & pakai AI untuk mencari kunci jawaban yang benar + pembahasan singkat.
+          AI otomatis mendeteksi materi, menyusun soal A–E, dan menentukan kunci jawaban + pembahasannya.
         </p>
         <div class="mt-3 flex flex-wrap justify-center gap-1.5 text-[11px] font-medium text-slate-300">
           <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700">.APKG</span>
@@ -126,15 +126,28 @@
           <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700">.JPG</span>
         </div>
 
+        <!-- Status Scan / Proses -->
         <div id="uploadProgress" class="hidden mt-4 pt-4 border-t border-slate-800">
           <div class="flex items-center justify-center gap-2 text-indigo-400 text-sm font-medium">
             <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
             </svg>
-            <span id="uploadStatusText">Memproses file...</span>
+            <span id="uploadStatusText">Memindai file...</span>
           </div>
         </div>
+      </div>
+
+      <!-- Notifikasi Gagal Deteksi Materi -->
+      <div id="scanFailAlert" class="hidden bg-rose-500/10 border border-rose-500/40 rounded-2xl p-4 flex items-start justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <span class="text-lg">❌</span>
+          <div>
+            <h4 class="text-sm font-bold text-rose-300">Gagal: Tidak Terdeteksi Materi Belajar</h4>
+            <p id="scanFailReason" class="text-xs text-rose-200/80 mt-0.5">File yang di-upload tidak mengandung teks soal atau catatan pelajaran yang bisa diproses.</p>
+          </div>
+        </div>
+        <button onclick="document.getElementById('scanFailAlert').classList.add('hidden')" class="text-rose-300 hover:text-white text-sm">✕</button>
       </div>
 
       <!-- Toolbar Library -->
@@ -334,11 +347,10 @@
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
-function getGeminiApiKey() {
-  return localStorage.getItem('mendingbelajar_gemini_key') || '';
-}
+    function getGeminiApiKey() {
+      return localStorage.getItem('mendingbelajar_gemini_key') || '';
+    }
 
-    
     function updateAiStatusBadge() {
       const dot = document.getElementById('aiStatusDot');
       if (!dot) return;
@@ -384,7 +396,6 @@ function getGeminiApiKey() {
       }
     }
 
-    // Helper simpan & baca penjelasan AI (tersimpan di LocalStorage per teks pertanyaan agar tidak perlu ubah skema SQL)
     function getSavedExplanations() {
       return JSON.parse(localStorage.getItem('mendingbelajar_explanations') || '{}');
     }
@@ -396,44 +407,107 @@ function getGeminiApiKey() {
       localStorage.setItem('mendingbelajar_explanations', JSON.stringify(map));
     }
 
+    function showScanFailed(reason) {
+      const alertBox = document.getElementById('scanFailAlert');
+      const reasonEl = document.getElementById('scanFailReason');
+      reasonEl.textContent = reason || "Tidak terdeteksi adanya materi pelajaran atau soal di dalam file ini.";
+      alertBox.classList.remove('hidden');
+    }
+
     // =========================================================================
-    // GEMINI AI AUTO-SOLVER & EXPLAINER
+    // GEMINI AI HELPER (FETCH DENGAN DUAL AUTH HEADER + QUERY KEY)
     // =========================================================================
+    async function callGeminiAPI(partsArray) {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) throw new Error("API Key Gemini belum diatur.");
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          contents: [{ parts: partsArray }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      return data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    }
+
+    // =========================================================================
+    // SMART SCANNER AI: DETEKSI MATERI + EKSTRAK SOAL & JAWABAN OTOMATIS
+    // =========================================================================
+    async function analyzeContentWithGeminiAI({ rawText = "", imageBase64 = null, mimeType = "image/jpeg" }, statusCallback) {
+      if (statusCallback) statusCallback("AI sedang memeriksa apakah terdapat materi belajar...");
+
+      const instruction = `Kamu adalah sistem Smart Scanner pendidikan. Tugasmu memeriksa input (teks atau gambar) dan menentukan apakah di dalamnya TERDETEKSI MATERI BELAJAR (soal ujian/kuis, rangkuman pelajaran, definisi istilah, catatan kuliah/sekolah) atau TIDAK TERDETEKSI MATERI (foto selfie/pemandangan/meme, struk belanja, layar kosong, teks acak/tidak terbaca, atau obrolan non-edukasi).
+
+Aturan Output (balas HANYA dalam JSON valid tanpa markdown):
+1. Jika TIDAK terdeteksi materi belajar yang valid:
+{"has_material": false, "reason": "Alasan singkat kenapa gagal (contoh: Gambar hanya berisi foto objek/struk dan tidak ada soal atau catatan materi)."}
+
+2. Jika TERDETEKSI materi belajar:
+- Jika input berisi soal pilihan ganda, ekstrak semua soal beserta semua opsinya (hingga 5 opsi A-E). Tentukan "correct_option" yang PALING BENAR berdasarkan pengetahuan akademikmu (jangan asal pilih opsi pertama!), serta tulis "explanation" (1-2 kalimat penjelasan kenapa jawaban itu benar).
+- Jika input berisi catatan/rangkuman materi tanpa soal, buatkan 3 sampai 10 soal pilihan ganda berkualitas dari materi tersebut lengkap dengan 4 opsi, "correct_option", dan "explanation".
+Format JSON:
+{
+  "has_material": true,
+  "questions": [
+    {
+      "question": "Teks pertanyaan",
+      "options": ["Opsi 1", "Opsi 2", "Opsi 3", "Opsi 4"],
+      "correct_option": "Teks persis salah satu opsi yang benar",
+      "explanation": "Penjelasan singkat"
+    }
+  ]
+}`;
+
+      const parts = [{ text: instruction }];
+      if (rawText) {
+        parts.push({ text: "Teks hasil ekstraksi dokumen:\n" + rawText.slice(0, 28000) });
+      }
+      if (imageBase64) {
+        parts.push({
+          inlineData: {
+            mimeType: mimeType,
+            data: imageBase64
+          }
+        });
+      }
+
+      const rawJson = await callGeminiAPI(parts);
+      return JSON.parse(rawJson);
+    }
+
     async function verifyCardsWithGeminiAI(cards, statusCallback) {
       const apiKey = getGeminiApiKey();
       if (!apiKey || !cards.length) return cards;
 
-      if (statusCallback) statusCallback("AI sedang menganalisis kunci jawaban & penjelasan...");
+      if (statusCallback) statusCallback("AI sedang menentukan kunci jawaban & penjelasan...");
 
-      const payloadQuestions = cards.map((c, idx) => {
-        const allOpts = [c.correctAnswer, ...c.distractors];
-        return {
-          index: idx,
-          question: c.question,
-          options: allOpts
-        };
-      });
+      const payloadQuestions = cards.map((c, idx) => ({
+        index: idx,
+        question: c.question,
+        options: [c.correctAnswer, ...c.distractors]
+      }));
 
-      const prompt = `Kamu adalah asisten guru ahli. Tentukan opsi jawaban yang PALING BENAR dari array "options" untuk setiap soal di bawah ini, dan berikan penjelasan singkat (1-2 kalimat) dalam Bahasa Indonesia kenapa jawaban tersebut benar dan kenapa opsi lain salah.
-Balas HANYA dalam format JSON array valid tanpa markdown:
+      const prompt = `Kamu adalah asisten guru ahli. Tentukan opsi jawaban yang PALING BENAR dari array "options" untuk setiap soal di bawah ini, dan berikan penjelasan singkat (1-2 kalimat) dalam Bahasa Indonesia kenapa jawaban tersebut benar.
+Balas HANYA dalam format JSON array valid:
 [{"index": 0, "correct_option": "teks persis dari options", "explanation": "penjelasan singkat"}]
 
 Daftar soal:
 ${JSON.stringify(payloadQuestions)}`;
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: "application/json" }
-          })
-        });
-
-        if (!res.ok) throw new Error("API Gemini gagal merespons (" + res.status + ")");
-        const data = await res.json();
-        const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        const rawReply = await callGeminiAPI([{ text: prompt }]);
         const results = JSON.parse(rawReply);
 
         const updatedCards = [...cards];
@@ -458,7 +532,8 @@ ${JSON.stringify(payloadQuestions)}`;
         }
         return updatedCards;
       } catch (err) {
-        console.warn("AI Auto-Solver dilewati:", err);
+        console.error("AI Auto-Solver error:", err);
+        cards[0].aiError = err.message;
         return cards;
       }
     }
@@ -480,6 +555,9 @@ ${JSON.stringify(payloadQuestions)}`;
 
       try {
         const solvedCards = await verifyCardsWithGeminiAI(deck.cards, txt => { statusText.textContent = txt; });
+        if (solvedCards[0]?.aiError) {
+          throw new Error(solvedCards[0].aiError);
+        }
         deck.cards = solvedCards;
 
         if (supabaseClient) {
@@ -580,7 +658,7 @@ ${JSON.stringify(payloadQuestions)}`;
     }
 
     // =========================================================================
-    // INISIALISASI & PENYIMPANAN (SUPABASE + FALLBACK LOCALSTORAGE)
+    // INISIALISASI & PENYIMPANAN
     // =========================================================================
     async function initApp() {
       updateAiStatusBadge();
@@ -656,12 +734,13 @@ ${JSON.stringify(payloadQuestions)}`;
     }
 
     // =========================================================================
-    // UNIVERSAL FILE UPLOADER (.APKG, .PDF, .PNG, .JPG)
+    // UNIVERSAL FILE SCANNER & UPLOADER (.APKG, .PDF, .PNG, .JPG)
     // =========================================================================
     async function handleUniversalFileUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
 
+      document.getElementById('scanFailAlert').classList.add('hidden');
       const progressBox = document.getElementById('uploadProgress');
       const statusText = document.getElementById('uploadStatusText');
       progressBox.classList.remove('hidden');
@@ -669,52 +748,158 @@ ${JSON.stringify(payloadQuestions)}`;
       const fileName = file.name;
       const ext = fileName.split('.').pop().toLowerCase();
       const deckTitle = fileName.replace(/\.[^/.]+$/, "");
+      const hasAiKey = Boolean(getGeminiApiKey());
 
       try {
-        let extractedPairs = [];
+        let generatedCards = [];
 
+        // 1. FILE ANKI (.APKG)
         if (ext === 'apkg') {
           statusText.textContent = "Membongkar paket .apkg & database SQLite...";
-          extractedPairs = await parseApkgFile(file);
-        } else if (ext === 'pdf') {
-          statusText.textContent = "Membaca & mengekstrak teks halaman PDF...";
-          extractedPairs = await parsePdfFile(file);
-        } else if (['png', 'jpg', 'jpeg'].includes(ext)) {
-          statusText.textContent = "Membaca teks pada gambar (OCR)...";
-          extractedPairs = await parseImageFile(file);
+          const extractedPairs = await parseApkgFile(file);
+          if (!extractedPairs || extractedPairs.length === 0) {
+            showScanFailed("Tidak terdeteksi kartu soal yang valid di dalam file .apkg.");
+            return;
+          }
+          generatedCards = generateMultipleChoiceCards(extractedPairs);
+        }
+
+        // 2. FILE PDF (.PDF)
+        else if (ext === 'pdf') {
+          statusText.textContent = "Memindai teks halaman PDF...";
+          const rawPdfText = await extractRawTextFromPdf(file);
+
+          if (!rawPdfText || rawPdfText.replace(/\s+/g, '').length < 15) {
+            showScanFailed("PDF kosong atau berupa hasil scan gambar tanpa lapisan teks (tidak terdeteksi materi).");
+            return;
+          }
+
+          if (hasAiKey) {
+            const aiResult = await analyzeContentWithGeminiAI({ rawText: rawPdfText }, txt => {
+              statusText.textContent = txt;
+            });
+
+            if (!aiResult.has_material || !Array.isArray(aiResult.questions) || aiResult.questions.length === 0) {
+              showScanFailed(aiResult.reason || "Tidak terdeteksi ada materi pelajaran di dalam PDF.");
+              return;
+            }
+
+            generatedCards = convertAiQuestionsToCards(aiResult.questions);
+          } else {
+            const extractedPairs = extractPairsFromPlainText(rawPdfText);
+            if (!extractedPairs || extractedPairs.length === 0) {
+              showScanFailed("Tidak terdeteksi struktur soal/materi di PDF. Pasang AI Key untuk pemindaian cerdas.");
+              return;
+            }
+            generatedCards = generateMultipleChoiceCards(extractedPairs);
+          }
+        }
+
+        // 3. FILE GAMBAR (.PNG, .JPG, .JPEG)
+        else if (['png', 'jpg', 'jpeg'].includes(ext)) {
+          const dataUrl = await readFileAsDataURL(file);
+          const base64Data = dataUrl.split(',')[1];
+          const mimeType = file.type || (ext === 'png' ? 'image/png' : 'image/jpeg');
+
+          if (hasAiKey) {
+            statusText.textContent = "Memindai gambar dengan AI Vision...";
+            const aiResult = await analyzeContentWithGeminiAI({ imageBase64: base64Data, mimeType }, txt => {
+              statusText.textContent = txt;
+            });
+
+            if (!aiResult.has_material || !Array.isArray(aiResult.questions) || aiResult.questions.length === 0) {
+              showScanFailed(aiResult.reason || "Gambar tidak terdeteksi mengandung soal atau catatan materi belajar.");
+              return;
+            }
+
+            generatedCards = convertAiQuestionsToCards(aiResult.questions);
+          } else {
+            statusText.textContent = "Membaca teks pada gambar (OCR lokal)...";
+            const result = await Tesseract.recognize(dataUrl, 'eng+ind');
+            const ocrText = (result.data.text || "").trim();
+            const extractedPairs = extractPairsFromPlainText(ocrText);
+
+            if (!extractedPairs || extractedPairs.length === 0) {
+              showScanFailed("Tidak terdeteksi teks materi pada gambar. Pasang AI Key agar gambar dipindai lebih akurat.");
+              return;
+            }
+            generatedCards = generateMultipleChoiceCards(extractedPairs);
+          }
         } else {
-          alert("Format file tidak didukung. Gunakan .apkg, .pdf, .png, atau .jpg");
-          progressBox.classList.add('hidden');
+          showScanFailed("Format file tidak didukung. Gunakan .apkg, .pdf, .png, atau .jpg.");
           return;
         }
 
-        if (!extractedPairs || extractedPairs.length === 0) {
-          alert("Tidak ditemukan pasangan soal/materi yang cukup di dalam file tersebut.");
-          progressBox.classList.add('hidden');
-          return;
-        }
-
-        statusText.textContent = `Menyusun ${extractedPairs.length} soal pilihan ganda ABCD...`;
-        let generatedCards = generateMultipleChoiceCards(extractedPairs);
-
-        // Jika Gemini API Key terpasang, otomatis cari kunci jawaban yang benar & penjelasan
-        if (getGeminiApiKey() && ext !== 'apkg') {
-          generatedCards = await verifyCardsWithGeminiAI(generatedCards, txt => {
-            statusText.textContent = txt;
-          });
-        }
-
-        statusText.textContent = "Menyimpan deck ke cloud...";
+        statusText.textContent = `Materi terdeteksi (${generatedCards.length} soal)! Menyimpan deck...`;
         await saveNewDeck(deckTitle, generatedCards);
-
         renderDeckLibrary();
       } catch (err) {
         console.error(err);
-        alert("Terjadi kesalahan saat memproses file: " + err.message);
+        showScanFailed("Proses gagal: " + err.message);
       } finally {
         progressBox.classList.add('hidden');
         event.target.value = "";
       }
+    }
+
+    function convertAiQuestionsToCards(aiQuestions) {
+      return aiQuestions
+        .filter(q => q && q.question && Array.isArray(q.options) && q.options.length >= 2)
+        .map(q => {
+          const cleanOpts = q.options.map(o => String(o).trim()).filter(Boolean);
+          let correct = cleanOpts.find(
+            o => o.toLowerCase() === String(q.correct_option || "").trim().toLowerCase()
+          );
+          if (!correct) correct = cleanOpts[0];
+
+          const distractors = cleanOpts.filter(o => o !== correct).slice(0, 4);
+          if (q.explanation) {
+            saveCardExplanation(q.question, q.explanation);
+          }
+
+          return {
+            id: crypto.randomUUID(),
+            question: String(q.question).trim(),
+            imageUrl: null,
+            correctAnswer: correct,
+            distractors: distractors,
+            explanation: q.explanation || ""
+          };
+        });
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function extractRawTextFromPdf(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = "";
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        let lastY = null;
+        let pageText = "";
+        for (const item of textContent.items) {
+          const currentY = item.transform ? item.transform[5] : null;
+          if (lastY !== null && currentY !== null && Math.abs(currentY - lastY) > 5) {
+            pageText += "\n";
+          } else if (pageText.length > 0 && !pageText.endsWith(" ") && !pageText.endsWith("\n")) {
+            pageText += " ";
+          }
+          pageText += item.str;
+          lastY = currentY;
+        }
+        fullText += pageText + "\n";
+      }
+      return fullText;
     }
 
     async function parseApkgFile(file) {
@@ -775,57 +960,10 @@ ${JSON.stringify(payloadQuestions)}`;
       return pairs;
     }
 
-    async function parsePdfFile(file) {
-      const arrayBuffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-      let fullText = "";
-
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const textContent = await page.getTextContent();
-        let lastY = null;
-        let pageText = "";
-        for (const item of textContent.items) {
-          const currentY = item.transform ? item.transform[5] : null;
-          if (lastY !== null && currentY !== null && Math.abs(currentY - lastY) > 5) {
-            pageText += "\n";
-          } else if (pageText.length > 0 && !pageText.endsWith(" ") && !pageText.endsWith("\n")) {
-            pageText += " ";
-          }
-          pageText += item.str;
-          lastY = currentY;
-        }
-        fullText += pageText + "\n";
-      }
-
-      return extractPairsFromPlainText(fullText);
-    }
-
-    async function parseImageFile(file) {
-      const imageDataUrl = await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = e => resolve(e.target.result);
-        reader.readAsDataURL(file);
-      });
-
-      const result = await Tesseract.recognize(imageDataUrl, 'eng+ind');
-      const ocrText = result.data.text || "";
-      const pairs = extractPairsFromPlainText(ocrText);
-
-      if (pairs.length > 0) {
-        return pairs.map(p => ({ ...p, imageUrl: null }));
-      }
-
-      return [{
-        question: "Perhatikan gambar materi ini dan pilih jawaban yang sesuai:",
-        answer: "Sesuai keterangan pada gambar",
-        imageUrl: imageDataUrl
-      }];
-    }
-
     function extractPairsFromPlainText(rawText) {
       const cleanedText = rawText
         .replace(/\r/g, "")
+        .replace(/©\./g, "e.")
         .split("\n")
         .map(l => l.trim())
         .filter(l => l && !/^\d+\s*\/\s*\d+$/.test(l))
@@ -857,15 +995,15 @@ ${JSON.stringify(payloadQuestions)}`;
           }
 
           if (questionText.length > 4 && options.length >= 2) {
-            const topFour = options.slice(0, 4);
+            const allOptions = options.slice(0, 5);
             let correctIdx = 0;
             if (keyLetter) {
-              const foundIdx = topFour.findIndex(o => o.letter === keyLetter);
+              const foundIdx = allOptions.findIndex(o => o.letter === keyLetter);
               if (foundIdx !== -1) correctIdx = foundIdx;
             }
 
-            const correctText = topFour[correctIdx].text;
-            const otherTexts = topFour
+            const correctText = allOptions[correctIdx].text;
+            const otherTexts = allOptions
               .filter((_, idx) => idx !== correctIdx)
               .map(o => o.text);
 
@@ -895,16 +1033,6 @@ ${JSON.stringify(payloadQuestions)}`;
           pairs.push({
             question: `Apa yang dimaksud dengan "${sepMatch[1].trim()}"?`,
             answer: sepMatch[2].trim(),
-            imageUrl: null
-          });
-        }
-      }
-
-      if (pairs.length < 2) {
-        for (let i = 0; i < lines.length - 1; i += 2) {
-          pairs.push({
-            question: lines[i],
-            answer: lines[i + 1],
             imageUrl: null
           });
         }
@@ -947,7 +1075,7 @@ ${JSON.stringify(payloadQuestions)}`;
           question: item.question,
           imageUrl: item.imageUrl || null,
           correctAnswer: item.answer,
-          distractors: distractors.slice(0, 3)
+          distractors: distractors.slice(0, 4)
         };
       });
     }
@@ -1093,7 +1221,7 @@ ${JSON.stringify(payloadQuestions)}`;
       const lines = deck.cards.map(c => {
         const opts = shuffleArray([c.correctAnswer, ...c.distractors]);
         const ansMask = opts.map(o => (o === c.correctAnswer ? "1" : "0")).join(" ");
-        return `${c.question}\t${opts[0]}\t${opts[1]}\t${opts[2]}\t${opts[3]}\t${ansMask}`;
+        return `${c.question}\t${opts[0]}\t${opts[1]}\t${opts[2]}\t${opts[3] || ""}\t${ansMask}`;
       });
 
       const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
@@ -1106,7 +1234,7 @@ ${JSON.stringify(payloadQuestions)}`;
     }
 
     // =========================================================================
-    // LOGIKA KUIS & AUTO-SHUFFLE (SOAL + OPSI A/B/C/D)
+    // LOGIKA KUIS & AUTO-SHUFFLE (SOAL + OPSI A/B/C/D/E)
     // =========================================================================
     function toggleGlobalAutoShuffle() {
       autoShuffleEnabled = !autoShuffleEnabled;
@@ -1175,13 +1303,13 @@ ${JSON.stringify(payloadQuestions)}`;
       document.getElementById('quizFeedbackBox').classList.add('hidden');
       document.getElementById('quizExplanationBox').classList.add('hidden');
 
-      const letters = ['A', 'B', 'C', 'D'];
+      const letters = ['A', 'B', 'C', 'D', 'E'];
       const optionsContainer = document.getElementById('quizOptionsContainer');
       optionsContainer.innerHTML = card.shuffledOptions.map((optText, idx) => `
         <button onclick="selectQuizOption(${idx})" id="opt-btn-${idx}"
                 class="w-full h-auto text-left p-3.5 sm:p-4 rounded-xl bg-slate-950 hover:bg-slate-800/90 border border-slate-800 transition flex items-start gap-3 group">
           <span class="w-7 h-7 rounded-lg bg-slate-800 group-hover:bg-indigo-600 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 transition">
-            ${letters[idx]}
+            ${letters[idx] || idx + 1}
           </span>
           <span class="text-xs sm:text-sm text-slate-200 leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap flex-1 min-w-0">${escapeHtml(optText)}</span>
         </button>
@@ -1223,7 +1351,6 @@ ${JSON.stringify(payloadQuestions)}`;
 
       nextBtn.textContent = currentCardIndex + 1 >= currentQuizCards.length ? "Lihat Hasil Akhir →" : "Soal Berikutnya →";
 
-      // Tampilkan pembahasan AI (ambil dari cache atau minta langsung jika API Key tersedia)
       const expMap = getSavedExplanations();
       let expText = card.explanation || expMap[card.question.trim()] || "";
 
@@ -1231,6 +1358,10 @@ ${JSON.stringify(payloadQuestions)}`;
         explanationBox.classList.remove('hidden');
         explanationBox.textContent = "✨ AI sedang menyusun penjelasan...";
         const solved = await verifyCardsWithGeminiAI([card]);
+        if (solved[0]?.aiError) {
+          explanationBox.innerHTML = `<span class="font-bold text-rose-400">⚠️ Gagal memanggil Gemini API:</span> ${escapeHtml(solved[0].aiError)}`;
+          return;
+        }
         expText = solved[0]?.explanation || "";
         card.explanation = expText;
       }
