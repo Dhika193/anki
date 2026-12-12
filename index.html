@@ -334,11 +334,11 @@
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
-    function getGeminiApiKey() {
+function getGeminiApiKey() {
   return localStorage.getItem('mendingbelajar_gemini_key') || '';
 }
-    
 
+    
     function updateAiStatusBadge() {
       const dot = document.getElementById('aiStatusDot');
       if (!dot) return;
